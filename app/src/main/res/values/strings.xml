@@ -1,3 +1,30 @@
 <resources>
     <string name="app_name">SnapHarbor</string>
+    <string name="widget_title">SnapHarbor</string>
+    <string name="widget_subtitle">Передача скриншотов</string>
+    <string name="close">Закрыть</string>
+    <string name="status_monitoring">Мониторинг активен</string>
+    <string name="status_idle">Сервис на паузе</string>
+    <string name="status_running_hint">Скриншоты уходят на выбранный компьютер</string>
+    <string name="status_idle_hint">UI можно закрыть — сервис продолжит работу, если он запущен</string>
+    <string name="start_monitoring">Начать мониторинг</string>
+    <string name="stop_monitoring">Остановить мониторинг</string>
+    <string name="computer_section">Устройство</string>
+    <string name="no_computer">Компьютер не выбран</string>
+    <string name="no_computer_hint">Найдите устройство в сети, чтобы начать</string>
+    <string name="choose_computer">Выбрать компьютер</string>
+    <string name="change_computer">Сменить компьютер</string>
+    <string name="disconnect">Отключиться</string>
+    <string name="disconnect_hint">Перестать слушать это устройство</string>
+    <string name="select_computer_title">Компьютеры рядом</string>
+    <string name="searching">Ищем устройства в Wi‑Fi…</string>
+    <string name="computers_not_found">Пока ничего не найдено</string>
+    <string name="computers_found">Найдено: %d</string>
+    <string name="refresh">Обновить</string>
+    <string name="back">Назад</string>
+    <string name="selected_badge">Подключено</string>
+    <string name="tap_to_select">Нажмите, чтобы подключить</string>
+    <string name="swipe_hint">Смахните вниз или нажмите ✕ — панель исчезнет</string>
+    <string name="notification_title">SnapHarbor</string>
+    <string name="notification_text">Мониторинг скриншотов активен</string>
 </resources>

@@ -9,15 +9,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.example.snapharbor.config.ServerConfig
 import com.example.snapharbor.network.data.ScreenshotUploader
-import com.example.snapharbor.network.nsd.ServerDiscovery
 
 class ScreenshotService : Service() {
 
     private var detector: LegacyScreenshotDetector? = null
-
     private var uploader: ScreenshotUploader? = null
-
-    private val serverDiscover: ServerDiscovery? = null
 
     companion object {
         const val CHANNEL_ID = "screenshot_relay"
@@ -25,6 +21,11 @@ class ScreenshotService : Service() {
 
         const val ACTION_START = "START"
         const val ACTION_STOP = "STOP"
+        const val ACTION_DISCONNECT = "DISCONNECT"
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
     }
 
     override fun onCreate() {
@@ -39,21 +40,38 @@ class ScreenshotService : Service() {
     ): Int {
 
         when (intent?.action) {
-
             ACTION_STOP -> {
                 stopMonitoring()
                 stopSelf()
                 return START_NOT_STICKY
             }
+
+            ACTION_DISCONNECT -> {
+                stopMonitoring()
+                ServerConfig.clearServer(this)
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
+
+        val openUi = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val notification = NotificationCompat.Builder(
             this,
             CHANNEL_ID
         )
-            .setContentTitle("Screenshot Relay")
-            .setContentText("Мониторинг новых изображений активен")
+            .setContentTitle(getString(R.string.notification_title))
+            .setContentText(getString(R.string.notification_text))
             .setSmallIcon(android.R.drawable.ic_menu_camera)
+            .setContentIntent(openUi)
             .setOngoing(true)
             .build()
 
@@ -73,7 +91,6 @@ class ScreenshotService : Service() {
         )
 
         if (detector == null) {
-
             val server = ServerConfig.getServer(this)
 
             if (server == null) {
@@ -85,13 +102,17 @@ class ScreenshotService : Service() {
             uploader = ScreenshotUploader(this, server)
 
             detector = LegacyScreenshotDetector(this) { uri ->
-
                 Log.i("ScreenshotRelay", "Обнаружен скриншот: $uri")
-
                 uploader?.upload(uri)
             }
 
             detector?.start()
+        }
+
+        isRunning = detector != null
+        if (!isRunning) {
+            stopSelf()
+            return START_NOT_STICKY
         }
 
         return START_STICKY
@@ -100,6 +121,9 @@ class ScreenshotService : Service() {
     private fun stopMonitoring() {
         detector?.stop()
         detector = null
+        uploader?.shutdown()
+        uploader = null
+        isRunning = false
 
         ServiceCompat.stopForeground(
             this,
@@ -108,12 +132,10 @@ class ScreenshotService : Service() {
     }
 
     private fun createNotificationChannel() {
-
         if (Build.VERSION.SDK_INT >= 26) {
-
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Screenshot Relay",
+                getString(R.string.notification_title),
                 NotificationManager.IMPORTANCE_LOW
             )
 
