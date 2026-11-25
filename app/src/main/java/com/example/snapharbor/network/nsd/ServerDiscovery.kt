@@ -1,0 +1,291 @@
+package com.example.snapharbor.network.nsd
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.util.Log
+import android.os.Build
+import android.os.ext.SdkExtensions
+import java.net.Inet4Address
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.LinkAddress
+import java.net.InetAddress
+
+data class ServerInfo(
+    val name: String,
+    val host: String,
+    val port: Int
+)
+
+class ServerDiscovery(private val context: Context) {
+    companion object {
+        private const val TAG = "ServerDiscovery"
+        private const val SERVICE_TYPE = "_snapharbor._tcp."
+    }
+
+    private val nsdManager =
+        context.getSystemService(Context.NSD_SERVICE) as NsdManager
+
+    private val serviceCallbacks =
+        mutableMapOf<String, NsdManager.ServiceInfoCallback>()
+
+    private var discoveryListener: NsdManager.DiscoveryListener? = null
+
+    private val discoveredServers =
+        mutableMapOf<String, ServerInfo>()
+
+    private var onServersChanged: ((List<ServerInfo>) -> Unit)? = null
+
+    private fun selectHostAddress(addresses: List<InetAddress>): String? {
+        val connectivityManager =
+            context.getSystemService(Context.CONNECTIVITY_SERVICE)
+                    as ConnectivityManager
+
+        val ipv4Addresses = addresses.filterIsInstance<Inet4Address>()
+
+        val network = connectivityManager.activeNetwork ?: return null
+
+        val capabilities =
+            connectivityManager.getNetworkCapabilities(network)
+
+        if (capabilities?.hasTransport(
+                NetworkCapabilities.TRANSPORT_WIFI
+            ) != true
+        ) {
+            Log.e("ServerDiscovery", "Active network is not Wi-Fi")
+            return null
+        }
+
+        val linkAddresses =
+            connectivityManager.getLinkProperties(network)
+                ?.linkAddresses ?: return null
+
+            for (linkAddress in linkAddresses) {
+
+                val phoneAddress =
+                    linkAddress.address as? Inet4Address ?: continue
+
+                val matchingAddress = ipv4Addresses.firstOrNull {
+                    isSameSubnet(
+                        it,
+                        phoneAddress,
+                        linkAddress.prefixLength
+                    )
+                }
+
+                if (matchingAddress != null) {
+                    return matchingAddress.hostAddress
+                }
+            }
+
+        Log.e("ServerDiscovery", "No matching Wi-Fi address found")
+        return null
+    }
+
+    private fun isSameSubnet(
+        first: InetAddress,
+        second: InetAddress,
+        prefixLength: Int
+    ): Boolean {
+        val a = first.address
+        val b = second.address
+
+        if (a.size != 4 || b.size != 4) return false
+
+        for (i in 0 until 4) {
+            val bits = (prefixLength - i * 8).coerceIn(0, 8)
+
+            if (bits == 0) continue
+
+            val mask = (0xFF shl (8 - bits)) and 0xFF
+
+            if ((a[i].toInt() and 0xFF and mask) !=
+                (b[i].toInt() and 0xFF and mask)
+            ) {
+                return false
+            }
+        }
+
+        return true
+    }
+
+    fun startDiscovery(
+        onServersChanged: (List<ServerInfo>) -> Unit
+    ) {
+        this.onServersChanged = onServersChanged
+        if (discoveryListener != null) {
+            Log.w(TAG, "Discovery is already running")
+            return
+        }
+
+        val listener = object : NsdManager.DiscoveryListener {
+
+            override fun onDiscoveryStarted(serviceType: String) {
+                Log.d(TAG, "Discovery started: $serviceType")
+            }
+
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+
+                val serviceName = serviceInfo.serviceName
+
+                Log.d(
+                    TAG,
+                    "Service found: name=$serviceName, type=${serviceInfo.serviceType}"
+                )
+
+                if (serviceInfo.serviceType != SERVICE_TYPE) {
+                    return
+                }
+                // transport layer for this service.
+                Log.d(TAG, "Unknown Service Type: ${serviceInfo.serviceType}")
+
+                if (
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        SdkExtensions.getExtensionVersion(
+                            Build.VERSION_CODES.TIRAMISU
+                        ) < 7
+                    } else {
+                        TODO("VERSION.SDK_INT < R")
+                    }
+                ) {
+                    Log.e(TAG, "Required Android SDK Extension 7 is unavailable")
+                    return
+                }
+                Log.d(TAG, "Service found: ${serviceInfo.serviceName}")
+
+                if (serviceCallbacks.containsKey(serviceName)) {
+                    Log.d(TAG, "Service already being tracked: $serviceName")
+                    return
+                }
+
+                val callback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && SdkExtensions.getExtensionVersion(
+                        Build.VERSION_CODES.TIRAMISU) >= 7) {
+                    object : NsdManager.ServiceInfoCallback {
+
+                        override fun onServiceInfoCallbackRegistrationFailed(
+                            errorCode: Int
+                        ) {
+                            Log.e(TAG, "Registration failed: $errorCode")
+                        }
+
+                        override fun onServiceUpdated(
+                            updatedServiceInfo: NsdServiceInfo
+                        ) {
+                            val host = selectHostAddress(
+                                updatedServiceInfo.hostAddresses
+                            )
+
+                            val port = updatedServiceInfo.port
+
+                            if (host != null) {
+                                Log.d("ServerDiscovery", "Final Host: $host")
+
+                                val server = ServerInfo(
+                                    name = updatedServiceInfo.serviceName,
+                                    host = host,
+                                    port = port
+                                )
+
+                                discoveredServers[server.name] = server
+                                onServersChanged.invoke(discoveredServers.values.toList())
+                            }
+                        }
+
+                        override fun onServiceLost() {
+                            Log.d(TAG, "Service info lost: $serviceName")
+                        }
+
+                        override fun onServiceInfoCallbackUnregistered() {
+                            Log.d(TAG, "Callback unregistered: $serviceName")
+                            serviceCallbacks.remove(serviceName)
+                        }
+                    }
+                } else {
+                    TODO("SdkExtensions.getExtensionVersion(TIRAMISU) < 7")
+                }
+
+                serviceCallbacks[serviceName] = callback
+
+                nsdManager.registerServiceInfoCallback(serviceInfo, context.mainExecutor, callback)
+            }
+
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                val serviceName = serviceInfo.serviceName
+
+                discoveredServers.remove(serviceName)
+
+                serviceCallbacks.remove(serviceName)?.let { callback ->
+                    nsdManager.unregisterServiceInfoCallback(callback)
+                }
+
+                onServersChanged.invoke(
+                    discoveredServers.values.toList()
+                )
+
+                Log.d(TAG, "Server removed: $serviceName")
+            }
+
+            override fun onDiscoveryStopped(serviceType: String) {
+                Log.d(TAG, "Discovery stopped")
+            }
+
+            override fun onStartDiscoveryFailed(
+                serviceType: String,
+                errorCode: Int
+            ) {
+                Log.e(TAG, "Start discovery failed: $errorCode")
+                stopDiscovery()
+            }
+
+            override fun onStopDiscoveryFailed(
+                serviceType: String,
+                errorCode: Int
+            ) {
+                Log.e(TAG, "Stop discovery failed: $errorCode")
+                discoveryListener?.let {
+                    nsdManager.stopServiceDiscovery(it)
+                }
+                discoveryListener = null
+            }
+        }
+
+        discoveryListener = listener
+
+        nsdManager.discoverServices(
+            SERVICE_TYPE,
+            NsdManager.PROTOCOL_DNS_SD,
+            listener
+        )
+    }
+
+    fun stopDiscovery() {
+        discoveryListener?.let { listener ->
+            try {
+                nsdManager.stopServiceDiscovery(listener)
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Discovery was already stopped")
+            }
+        }
+
+        discoveryListener = null
+
+        serviceCallbacks.values.toList().forEach { callback ->
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && SdkExtensions.getExtensionVersion(
+                        Build.VERSION_CODES.TIRAMISU) >= 7) {
+                    nsdManager.unregisterServiceInfoCallback(callback)
+                }
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Callback was already unregistered")
+            }
+        }
+
+        serviceCallbacks.clear()
+        discoveredServers.clear()
+
+        onServersChanged?.invoke(emptyList())
+        onServersChanged = null
+    }
+}
