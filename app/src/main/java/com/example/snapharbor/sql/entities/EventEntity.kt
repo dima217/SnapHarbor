@@ -13,7 +13,7 @@ data class EventEntity(
     val timestamp: Long = System.currentTimeMillis(),
 
     @ColumnInfo(name = "event_type")
-    val eventType: String,
+    val eventType: EventType,
 
     @ColumnInfo(name = "device_id")
     val deviceId: String? = null,
