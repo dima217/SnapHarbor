@@ -15,6 +15,6 @@ data class EventFtsEntity(
     @ColumnInfo(name = "event_type")
     val eventType: String,
 
-    @ColumnInfo(name = "payload_text")
+    @ColumnInfo(name = "payload_small")
     val payloadText: String?
 )

@@ -5,10 +5,12 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.util.Log
 import android.os.Build
-import android.os.ext.SdkExtensions
 import java.net.Inet4Address
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.annotation.RequiresExtension
+import androidx.core.content.ContextCompat
+import com.example.snapharbor.network.nsd.legacy.LegacyNsdResolver
 import java.net.InetAddress
 
 data class ServerInfo(
@@ -35,6 +37,28 @@ class ServerDiscovery(private val context: Context) {
         mutableMapOf<String, ServerInfo>()
 
     private var onServersChanged: ((List<ServerInfo>) -> Unit)? = null
+
+    private val legacyNsdResolver = LegacyNsdResolver(nsdManager) { resolvedInfo ->
+
+        val host = selectHostAddress(
+            listOfNotNull(resolvedInfo.host)
+        )
+
+        if (host == null) {
+            Log.e(TAG, "No usable IPv4 address: ${resolvedInfo.serviceName}")
+            return@LegacyNsdResolver
+        }
+
+        val server = ServerInfo(
+            name = resolvedInfo.serviceName,
+            host = host,
+            port = resolvedInfo.port
+        )
+
+        discoveredServers[server.name] = server
+
+        onServersChanged?.invoke(discoveredServers.values.toList())
+    }
 
     private fun selectHostAddress(addresses: List<InetAddress>): String? {
         val connectivityManager =
@@ -109,6 +133,98 @@ class ServerDiscovery(private val context: Context) {
         return true
     }
 
+    private fun notifyServersChanged() {
+        onServersChanged?.invoke(
+            discoveredServers.values.toList()
+        )
+    }
+
+    private fun removeServer(serviceName: String) {
+        discoveredServers.remove(serviceName)
+
+        serviceCallbacks.remove(serviceName)?.let { callback ->
+            if (NsdCompatibility.supportsServiceInfoCallback()) {
+                try {
+                    nsdManager.unregisterServiceInfoCallback(callback)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Callback already unregistered: $serviceName")
+                }
+            }
+        }
+
+        legacyNsdResolver.cancel(serviceName)
+
+        notifyServersChanged()
+    }
+
+    @RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = 7)
+    private fun registerModernServiceCallback(
+        serviceInfo: NsdServiceInfo
+    ) {
+        val serviceName = serviceInfo.serviceName
+
+        if (serviceCallbacks.containsKey(serviceName)) {
+            Log.d(TAG, "Service already tracked: $serviceName")
+            return
+        }
+
+        val callback = object : NsdManager.ServiceInfoCallback {
+
+            override fun onServiceInfoCallbackRegistrationFailed(
+                errorCode: Int
+            ) {
+                serviceCallbacks.remove(serviceName)
+                Log.e(TAG, "Registration failed for $serviceName: $errorCode")
+            }
+
+            override fun onServiceUpdated(
+                updatedServiceInfo: NsdServiceInfo
+            ) {
+                val host = selectHostAddress(
+                    updatedServiceInfo.hostAddresses
+                ) ?: return
+
+                val server = ServerInfo(
+                    name = updatedServiceInfo.serviceName,
+                    host = host,
+                    port = updatedServiceInfo.port
+                )
+
+                discoveredServers[server.name] = server
+
+                Log.d(TAG, "Service updated: ${server.name}, host=${server.host}")
+
+                notifyServersChanged()
+            }
+
+            override fun onServiceLost() {
+                Log.d(TAG, "Service info lost: $serviceName")
+
+                discoveredServers.remove(serviceName)
+                notifyServersChanged()
+            }
+
+            override fun onServiceInfoCallbackUnregistered() {
+                serviceCallbacks.remove(serviceName)
+                Log.d(TAG, "Callback unregistered: $serviceName")
+            }
+        }
+
+        serviceCallbacks[serviceName] = callback
+
+        try {
+            nsdManager.registerServiceInfoCallback(
+                serviceInfo,
+                ContextCompat.getMainExecutor(context),
+                callback
+            )
+        } catch (e: Exception) {
+            serviceCallbacks.remove(serviceName)
+            Log.e(TAG, "Could not register service callback: $serviceName", e)
+        }
+    }
+
+
     fun startDiscovery(
         onServersChanged: (List<ServerInfo>) -> Unit
     ) {
@@ -125,7 +241,6 @@ class ServerDiscovery(private val context: Context) {
             }
 
             override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-
                 val serviceName = serviceInfo.serviceName
 
                 Log.d(
@@ -136,91 +251,19 @@ class ServerDiscovery(private val context: Context) {
                 if (serviceInfo.serviceType != SERVICE_TYPE) {
                     return
                 }
-                // transport layer for this service.
-                Log.d(TAG, "Unknown Service Type: ${serviceInfo.serviceType}")
 
-                if (
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        SdkExtensions.getExtensionVersion(
-                            Build.VERSION_CODES.TIRAMISU
-                        ) < 7
-                    } else {
-                        TODO("VERSION.SDK_INT < R")
-                    }
-                ) {
-                    Log.e(TAG, "Required Android SDK Extension 7 is unavailable")
-                    return
-                }
-                Log.d(TAG, "Service found: ${serviceInfo.serviceName}")
-
-                if (serviceCallbacks.containsKey(serviceName)) {
-                    Log.d(TAG, "Service already being tracked: $serviceName")
-                    return
-                }
-
-                val callback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && SdkExtensions.getExtensionVersion(
-                        Build.VERSION_CODES.TIRAMISU) >= 7) {
-                    object : NsdManager.ServiceInfoCallback {
-
-                        override fun onServiceInfoCallbackRegistrationFailed(
-                            errorCode: Int
-                        ) {
-                            Log.e(TAG, "Registration failed: $errorCode")
-                        }
-
-                        override fun onServiceUpdated(
-                            updatedServiceInfo: NsdServiceInfo
-                        ) {
-                            val host = selectHostAddress(
-                                updatedServiceInfo.hostAddresses
-                            )
-
-                            val port = updatedServiceInfo.port
-
-                            if (host != null) {
-                                Log.d("ServerDiscovery", "Final Host: $host")
-
-                                val server = ServerInfo(
-                                    name = updatedServiceInfo.serviceName,
-                                    host = host,
-                                    port = port
-                                )
-
-                                discoveredServers[server.name] = server
-                                onServersChanged.invoke(discoveredServers.values.toList())
-                            }
-                        }
-
-                        override fun onServiceLost() {
-                            Log.d(TAG, "Service info lost: $serviceName")
-                        }
-
-                        override fun onServiceInfoCallbackUnregistered() {
-                            Log.d(TAG, "Callback unregistered: $serviceName")
-                            serviceCallbacks.remove(serviceName)
-                        }
-                    }
+                if (NsdCompatibility.supportsServiceInfoCallback()) {
+                    registerModernServiceCallback(serviceInfo)
                 } else {
-                    TODO("SdkExtensions.getExtensionVersion(TIRAMISU) < 7")
+                    Log.d(TAG, "Using legacy resolver for: $serviceName")
+                    legacyNsdResolver.resolve(serviceInfo)
                 }
-
-                serviceCallbacks[serviceName] = callback
-
-                nsdManager.registerServiceInfoCallback(serviceInfo, context.mainExecutor, callback)
             }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
                 val serviceName = serviceInfo.serviceName
 
-                discoveredServers.remove(serviceName)
-
-                serviceCallbacks.remove(serviceName)?.let { callback ->
-                    nsdManager.unregisterServiceInfoCallback(callback)
-                }
-
-                onServersChanged.invoke(
-                    discoveredServers.values.toList()
-                )
+                removeServer(serviceName)
 
                 Log.d(TAG, "Server removed: $serviceName")
             }
@@ -269,18 +312,18 @@ class ServerDiscovery(private val context: Context) {
 
         discoveryListener = null
 
-        serviceCallbacks.values.toList().forEach { callback ->
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && SdkExtensions.getExtensionVersion(
-                        Build.VERSION_CODES.TIRAMISU) >= 7) {
+        if (NsdCompatibility.supportsServiceInfoCallback()) {
+            serviceCallbacks.values.toList().forEach { callback ->
+                try {
                     nsdManager.unregisterServiceInfoCallback(callback)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "Callback was already unregistered")
                 }
-            } catch (e: IllegalArgumentException) {
-                Log.w(TAG, "Callback was already unregistered")
             }
         }
 
         serviceCallbacks.clear()
+        legacyNsdResolver.stop()
         discoveredServers.clear()
 
         onServersChanged?.invoke(emptyList())
