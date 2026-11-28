@@ -1,5 +1,7 @@
 package com.example.snapharbor
 
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
@@ -83,11 +85,6 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        swipeDismiss.dismiss(panel)
-    }
-
     override fun onResume() {
         super.onResume()
         bindHome()
@@ -99,13 +96,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun closeWidget() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            finishAndRemoveTask()
+        finishAndRemoveTask()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(
+                Activity.OVERRIDE_TRANSITION_CLOSE,
+                0,
+                R.anim.overlay_exit
+            )
         } else {
-            finish()
-        }
-        overridePendingTransition(0, R.anim.overlay_exit)
-    }
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, R.anim.overlay_exit)
+        }    }
 
     private fun showHome() {
         discovery?.stopDiscovery()
@@ -130,6 +131,7 @@ class MainActivity : AppCompatActivity() {
         bindHome()
     }
 
+    @SuppressLint("SetTextI18n")
     private fun bindHome(runningOverride: Boolean? = null) {
         val view = homeView ?: return
         val server = ServerConfig.getServer(this)
@@ -215,6 +217,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @SuppressLint("SetTextI18n")
     private fun renderServers(servers: List<ServerInfo>) {
         val view = computersView ?: return
         val status = view.findViewById<TextView>(R.id.discoveryStatus)

@@ -1,5 +1,6 @@
 package com.example.snapharbor.activities
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Bundle
 import android.view.Gravity
@@ -94,6 +95,7 @@ class ServerSelectionActivity : Activity() {
         }
     }
 
+    @SuppressLint("SetTextI18n")
     private fun displayServers(servers: List<ServerInfo>) {
         serversContainer.removeAllViews()
 

@@ -1,6 +1,5 @@
 package com.example.snapharbor.network.nsd
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -10,7 +9,6 @@ import android.os.ext.SdkExtensions
 import java.net.Inet4Address
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.LinkAddress
 import java.net.InetAddress
 
 data class ServerInfo(
