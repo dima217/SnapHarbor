@@ -44,6 +44,8 @@ dependencies {
 
     implementation(libs.androidx.sqlite.bundled)
 
+    implementation(libs.kotlinx.coroutines.android)
+
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)

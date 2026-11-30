@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SnapHarbor"
 include(":app")
- 
+include(":file-intelligence")

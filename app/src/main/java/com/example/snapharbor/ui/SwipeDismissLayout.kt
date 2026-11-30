@@ -18,7 +18,7 @@ class SwipeDismissLayout @JvmOverloads constructor(
 
     var dismissTarget: View? = null
     var onDismiss: (() -> Unit)? = null
-    var onDragProgress: ((Float) -> Unit)? = null
+    private var onDragProgress: ((Float) -> Unit)? = null
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val dismissDistance = 140 * resources.displayMetrics.density

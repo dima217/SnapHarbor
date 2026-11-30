@@ -51,7 +51,6 @@ class LegacyScreenshotDetector(
             observer
         )
 
-        // Проверяем недавние записи при запуске.
         handler.post(scanRunnable)
 
         Log.i("ScreenshotDetector", "Observer started")
