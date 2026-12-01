@@ -16,7 +16,10 @@ class FileSentEventMapper : EventMapper {
         val metadata = JSONObject().apply {
             put("fileName", event.fileName)
             put("mimeType", event.mimeType)
+            put("extension", event.extension)
             put("sizeBytes", event.sizeBytes)
+            put("lastModified", event.lastModified)
+            put("sha256", event.sha256)
         }
 
         return EventEntity(

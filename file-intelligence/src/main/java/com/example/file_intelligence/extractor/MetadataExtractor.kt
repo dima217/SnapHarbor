@@ -1,22 +1,21 @@
 package com.example.file_intelligence.extractor
 
-import android.content.Context
+import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.example.file_intelligence.FileMetadata
 import java.util.Locale
 
 class MetadataExtractor(
-    private val context: Context
+    private val contentResolver: ContentResolver
 ) {
     fun extract(uri: Uri): FileMetadata {
-        val resolver = context.contentResolver;
 
         var name: String? = null;
         var size: Long? = null;
 
         try {
-            resolver.query(
+            contentResolver.query(
                 uri,
                 arrayOf(
                     OpenableColumns.DISPLAY_NAME,
@@ -60,7 +59,7 @@ class MetadataExtractor(
             .takeIf { it.isNotBlank() }
             ?.lowercase(Locale.ROOT)
 
-        val mimeType = resolver.getType(uri)
+        val mimeType = contentResolver.getType(uri)
 
         return FileMetadata(
             name = fileName,

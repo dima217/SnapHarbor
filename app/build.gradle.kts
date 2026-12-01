@@ -37,6 +37,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":file-intelligence"))
+
     implementation(libs.androidx.core)
 
     implementation(libs.androidx.room3.runtime)
