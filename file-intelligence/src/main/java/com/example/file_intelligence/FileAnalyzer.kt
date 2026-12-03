@@ -8,12 +8,12 @@ import com.example.file_intelligence.extractor.HashExtractor
 import com.example.file_intelligence.extractor.MetadataExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
 
 data class FileAnalysisResult(
-    val metadata: FileMetadata,
-    val format: FileFormat,
-    val sha256: String
+    val metadata: FileMetadata?,
+    val format: FileFormat?,
+    val sha256: String?
 )
 
 class FileAnalyzer(context: Context) {
@@ -29,7 +29,7 @@ class FileAnalyzer(context: Context) {
     private val formatExtractor =
         FormatExtractor(appContext.contentResolver)
 
-    suspend fun analyze(uri: Uri): FileAnalysisResult = coroutineScope {
+    suspend fun analyze(uri: Uri): FileAnalysisResult = supervisorScope {
 
         val metadata = async(Dispatchers.IO) {
             metadataExtractor.extract(uri)
@@ -44,9 +44,9 @@ class FileAnalyzer(context: Context) {
         }
 
         FileAnalysisResult(
-            metadata = metadata.await(),
-            format = format.await(),
-            sha256 = sha256.await()
+            metadata = runCatching { metadata.await() }.getOrNull(),
+            format = runCatching { format.await() }.getOrNull(),
+            sha256 = runCatching { sha256.await() }.getOrNull()
         )
     }
 }

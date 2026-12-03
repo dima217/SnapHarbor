@@ -1,7 +1,7 @@
 package com.example.snapharbor.events
 
+import com.example.snapharbor.events.handler.EventHandler
 import com.example.snapharbor.events.mapper.EventMapperRegistry
-import com.example.snapharbor.events.model.AppEvent
 import com.example.snapharbor.sql.repository.EventRepository
 
 class EventLogger(
@@ -9,8 +9,12 @@ class EventLogger(
     private val mapperRegistry: EventMapperRegistry
 ) {
 
-    suspend fun log(event: AppEvent) {
-        val entity = mapperRegistry.map(event)
+    suspend fun <T> log(event: EventHandler<T>, input: T) {
+
+        val eventEntity = event.handle(input)
+
+        val entity = mapperRegistry.map(eventEntity)
+
         repository.insert(entity)
     }
 }

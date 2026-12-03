@@ -1,19 +1,39 @@
 package com.example.snapharbor
 
 import android.app.*
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.example.file_intelligence.FileAnalyzer
 import com.example.snapharbor.config.ServerConfig
+import com.example.snapharbor.events.EventLogger
+import com.example.snapharbor.events.handler.FileEventHandler
+import com.example.snapharbor.events.mapper.EventMapperRegistry
+import com.example.snapharbor.events.mapper.FileSentEventMapper
 import com.example.snapharbor.network.data.ScreenshotUploader
+import com.example.snapharbor.sql.provider.DatabaseProvider
+import com.example.snapharbor.sql.repository.EventRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlin.coroutines.EmptyCoroutineContext
 
-class ScreenshotService : Service() {
-
+class ScreenshotService() : Service() {
     private var detector: LegacyScreenshotDetector? = null
     private var uploader: ScreenshotUploader? = null
+
+    private lateinit var fileEventHandler: FileEventHandler
+    private lateinit var eventLogger: EventLogger
+
+    private val serviceScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO
+    )
 
     companion object {
         const val CHANNEL_ID = "screenshot_relay"
@@ -31,6 +51,15 @@ class ScreenshotService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+
+        val eventRepository = EventRepository(DatabaseProvider
+            .getDatabase(this)
+            .eventDao())
+
+        val eventMapper = EventMapperRegistry(mappers = listOf(FileSentEventMapper()))
+
+        fileEventHandler = FileEventHandler(FileAnalyzer(this))
+        eventLogger = EventLogger(eventRepository, eventMapper);
     }
 
     override fun onStartCommand(
@@ -101,7 +130,15 @@ class ScreenshotService : Service() {
 
             uploader = ScreenshotUploader(this, server)
 
-            detector = LegacyScreenshotDetector(this) { uri ->
+            detector = LegacyScreenshotDetector(this) {
+                uri -> serviceScope.launch {
+                    try {
+                        eventLogger.log(fileEventHandler, uri)
+                    } catch (e: Exception) {
+                        Log.i("ScreenshotRelay", "Ошибка обработки файла", e)
+                    }
+                }
+
                 Log.i("ScreenshotRelay", "Обнаружен скриншот: $uri")
                 uploader?.upload(uri)
             }
@@ -148,6 +185,7 @@ class ScreenshotService : Service() {
 
     override fun onDestroy() {
         stopMonitoring()
+        serviceScope.cancel()
         super.onDestroy()
     }
 
