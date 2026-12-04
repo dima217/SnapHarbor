@@ -42,6 +42,7 @@ dependencies {
     implementation(libs.androidx.core)
 
     implementation(libs.androidx.room3.runtime)
+    implementation(libs.androidx.work.runtime.ktx)
     ksp(libs.androidx.room3.compiler)
 
     implementation(libs.androidx.sqlite.bundled)

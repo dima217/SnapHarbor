@@ -6,7 +6,7 @@ data class FileSentEvent(
     val fileName: String,
     val mimeType: String?,
     val extension: String?,
-    val sha256: String?,
+    val sha256: String,
     val sizeBytes: Long,
     val lastModified: String?,
     val format: FileFormat?,

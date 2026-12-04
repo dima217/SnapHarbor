@@ -1,7 +1,6 @@
 package com.example.snapharbor
 
 import android.app.*
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
@@ -15,6 +14,7 @@ import com.example.snapharbor.events.handler.FileEventHandler
 import com.example.snapharbor.events.mapper.EventMapperRegistry
 import com.example.snapharbor.events.mapper.FileSentEventMapper
 import com.example.snapharbor.network.data.ScreenshotUploader
+import com.example.snapharbor.network.server.ServerAvailabilityChecker
 import com.example.snapharbor.sql.provider.DatabaseProvider
 import com.example.snapharbor.sql.repository.EventRepository
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlin.coroutines.EmptyCoroutineContext
 
 class ScreenshotService() : Service() {
     private var detector: LegacyScreenshotDetector? = null

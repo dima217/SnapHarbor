@@ -21,7 +21,7 @@ class ScreenshotUploader(
     private val uploadUrl =
         "http://${server.host}:${server.port}/upload"
 
-    fun upload(uri: Uri) {
+    fun upload(uri: Uri) : Boolean {
 
         executor.execute {
             var connection: HttpURLConnection? = null
@@ -70,6 +70,7 @@ class ScreenshotUploader(
                         "ScreenshotUploader",
                         "Файл отправлен: $fileName, ${bytes.size} bytes"
                     )
+
                 } else {
                     val error = connection.errorStream
                         ?.bufferedReader()
@@ -91,6 +92,7 @@ class ScreenshotUploader(
                 connection?.disconnect()
             }
         }
+        return true;
     }
 
     private fun getFileName(uri: Uri): String {

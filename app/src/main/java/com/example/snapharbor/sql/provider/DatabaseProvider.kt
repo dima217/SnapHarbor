@@ -18,6 +18,7 @@ object DatabaseProvider {
                 AppDatabase::class.java,
                 "snapharbor.db"
             )
+                .fallbackToDestructiveMigration(true)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
