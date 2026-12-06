@@ -9,7 +9,7 @@ import com.example.snapharbor.sql.entities.EventFtsEntity
 import com.example.snapharbor.sql.entities.UploadQueueEntity
 
 @Database(
-    version = 2,
+    version = 3,
     entities = [
         EventEntity::class,
         EventFtsEntity::class,

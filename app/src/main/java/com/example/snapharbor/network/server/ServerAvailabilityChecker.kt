@@ -11,9 +11,9 @@ data class ServerCheckerResult(
     val success: Boolean
 )
 
-class ServerAvailabilityChecker(private val context: Context)  {
+class ServerAvailabilityChecker(private val context: Context) : AvailabilityChecker {
 
-    suspend fun isAvailable() : Boolean = withContext(Dispatchers.IO) {
+    override suspend fun isAvailable(): Boolean = withContext(Dispatchers.IO) {
         val currentServer = ServerConfig.getServer(context) ?: return@withContext false;
         Socket().use { socket ->
             try {

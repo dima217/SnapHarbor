@@ -3,16 +3,21 @@ package com.example.snapharbor.network.data.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.example.snapharbor.config.ServerConfig
 import com.example.snapharbor.network.data.UploadManager
 import kotlinx.coroutines.CancellationException
 
 class UploaderWorker(
     context: Context,
-    params: WorkerParameters,
-    private val uploadManager: UploadManager
+    params: WorkerParameters
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        val server = ServerConfig.getServer(applicationContext)
+            ?: return Result.retry()
+
+        val uploadManager = UploadManager.from(applicationContext, server)
+
         return try {
             val success = uploadManager.queueUpload()
 
@@ -21,10 +26,9 @@ class UploaderWorker(
             } else {
                 Result.retry()
             }
-
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Result.retry()
         }
     }

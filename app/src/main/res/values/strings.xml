@@ -27,4 +27,18 @@
     <string name="swipe_hint">Смахните вниз или нажмите ✕ — панель исчезнет</string>
     <string name="notification_title">SnapHarbor</string>
     <string name="notification_text">Мониторинг скриншотов активен</string>
+    <string name="connection_lost_title">Связь с компьютером потеряна</string>
+    <string name="connection_lost_hint">Скриншоты копятся в очереди и уйдут, когда соединение восстановится</string>
+    <string name="queue_section">Очередь отправки</string>
+    <string name="queue_open">Управление очередью</string>
+    <string name="queue_title">Очередь скриншотов</string>
+    <string name="queue_empty">Очередь пуста</string>
+    <string name="queue_count">В очереди: %1$d из %2$d</string>
+    <string name="queue_limit_label">Лимит очереди</string>
+    <string name="queue_limit_hint">По умолчанию 10, можно задать своё значение (1–100)</string>
+    <string name="queue_limit_save">Сохранить лимит</string>
+    <string name="queue_status_pending">Ожидает</string>
+    <string name="queue_status_uploading">Отправка</string>
+    <string name="queue_status_failed">Ошибка</string>
+    <string name="queue_attempts">Попыток: %d</string>
 </resources>

@@ -12,17 +12,33 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.example.snapharbor.config.QueueSettings
 import com.example.snapharbor.config.ServerConfig
 import com.example.snapharbor.network.nsd.ServerDiscovery
 import com.example.snapharbor.network.nsd.ServerInfo
+import com.example.snapharbor.network.server.ServerAvailabilityChecker
+import com.example.snapharbor.sql.entities.UploadQueueEntity
+import com.example.snapharbor.sql.entities.UploadStatus
+import com.example.snapharbor.sql.provider.DatabaseProvider
+import com.example.snapharbor.sql.repository.UploadQueueRepository
 import com.example.snapharbor.ui.SwipeDismissLayout
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
@@ -32,7 +48,16 @@ class MainActivity : AppCompatActivity() {
 
     private var homeView: View? = null
     private var computersView: View? = null
+    private var queueView: View? = null
     private var discovery: ServerDiscovery? = null
+    private var availabilityJob: Job? = null
+
+    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val availabilityChecker by lazy { ServerAvailabilityChecker(this) }
+    private val queueSettings by lazy { QueueSettings(this) }
+    private val queueRepository by lazy {
+        UploadQueueRepository(DatabaseProvider.getDatabase(this).uploadQueueDao())
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,10 +113,21 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         bindHome()
+        startAvailabilityWatch()
+        if (queueView?.parent != null) {
+            bindQueue()
+        }
+    }
+
+    override fun onPause() {
+        availabilityJob?.cancel()
+        availabilityJob = null
+        super.onPause()
     }
 
     override fun onDestroy() {
         discovery?.stopDiscovery()
+        uiScope.cancel()
         super.onDestroy()
     }
 
@@ -125,10 +161,41 @@ class MainActivity : AppCompatActivity() {
                     startMonitoring()
                 }
             }
+            it.findViewById<MaterialButton>(R.id.openQueueButton).setOnClickListener {
+                showQueue()
+            }
         }
         contentHost.removeAllViews()
         contentHost.addView(view)
         bindHome()
+        startAvailabilityWatch()
+    }
+
+    private fun startAvailabilityWatch() {
+        availabilityJob?.cancel()
+        availabilityJob = uiScope.launch {
+            while (isActive) {
+                refreshConnectionBanner()
+                delay(3_000)
+            }
+        }
+    }
+
+    private suspend fun refreshConnectionBanner() {
+        val view = homeView ?: return
+        if (view.parent == null) return
+
+        val banner = view.findViewById<View>(R.id.connectionLostCard)
+        val server = ServerConfig.getServer(this)
+        if (server == null) {
+            banner.visibility = View.GONE
+            return
+        }
+
+        val available = withContext(Dispatchers.IO) {
+            availabilityChecker.isAvailable()
+        }
+        banner.visibility = if (available) View.GONE else View.VISIBLE
     }
 
     @SuppressLint("SetTextI18n")
@@ -267,6 +334,85 @@ class MainActivity : AppCompatActivity() {
             startMonitoring()
         }
         showHome()
+    }
+
+    private fun showQueue() {
+        val view = queueView ?: layoutInflater.inflate(
+            R.layout.panel_queue,
+            contentHost,
+            false
+        ).also {
+            queueView = it
+            it.findViewById<MaterialButton>(R.id.queueBackButton).setOnClickListener {
+                showHome()
+            }
+            it.findViewById<MaterialButton>(R.id.saveQueueLimitButton).setOnClickListener {
+                saveQueueLimit()
+            }
+        }
+        contentHost.removeAllViews()
+        contentHost.addView(view)
+        bindQueue()
+    }
+
+    private fun saveQueueLimit() {
+        val view = queueView ?: return
+        val input = view.findViewById<EditText>(R.id.queueLimitInput)
+        val parsed = input.text.toString().toIntOrNull() ?: QueueSettings.DEFAULT_LIMIT
+        queueSettings.setMaxQueueSize(parsed)
+        bindQueue()
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun bindQueue() {
+        val view = queueView ?: return
+        val limit = queueSettings.maxQueueSize()
+        view.findViewById<EditText>(R.id.queueLimitInput).setText(limit.toString())
+
+        uiScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                queueRepository.getVisible()
+            }
+            renderQueue(items, limit)
+        }
+    }
+
+    private fun renderQueue(items: List<UploadQueueEntity>, limit: Int) {
+        val view = queueView ?: return
+        val container = view.findViewById<LinearLayout>(R.id.queueContainer)
+        val empty = view.findViewById<TextView>(R.id.queueEmpty)
+        val count = view.findViewById<TextView>(R.id.queueCount)
+
+        container.removeAllViews()
+        val active = items.count {
+            it.status == UploadStatus.PENDING || it.status == UploadStatus.UPLOADING
+        }
+        count.text = getString(R.string.queue_count, active, limit)
+
+        if (items.isEmpty()) {
+            empty.visibility = View.VISIBLE
+            return
+        }
+
+        empty.visibility = View.GONE
+        val inflater = LayoutInflater.from(this)
+        items.forEach { item ->
+            val row = inflater.inflate(R.layout.item_queue, container, false)
+            row.findViewById<TextView>(R.id.queueFileName).text = item.fileName
+            row.findViewById<TextView>(R.id.queueItemStatus).text = queueStatusLabel(item.status)
+            row.findViewById<TextView>(R.id.queueItemAttempts).text =
+                getString(R.string.queue_attempts, item.attempts)
+            container.addView(row)
+        }
+    }
+
+    private fun queueStatusLabel(status: UploadStatus): String {
+        return when (status) {
+            UploadStatus.PENDING -> getString(R.string.queue_status_pending)
+            UploadStatus.UPLOADING -> getString(R.string.queue_status_uploading)
+            UploadStatus.FAILED -> getString(R.string.queue_status_failed)
+            UploadStatus.COMPLETED -> getString(R.string.queue_status_pending)
+        }
     }
 
     private fun disconnectDevice() {

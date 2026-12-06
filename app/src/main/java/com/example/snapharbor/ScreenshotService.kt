@@ -1,6 +1,9 @@
 package com.example.snapharbor
 
-import android.app.*
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
@@ -13,8 +16,8 @@ import com.example.snapharbor.events.EventLogger
 import com.example.snapharbor.events.handler.FileEventHandler
 import com.example.snapharbor.events.mapper.EventMapperRegistry
 import com.example.snapharbor.events.mapper.FileSentEventMapper
-import com.example.snapharbor.network.data.ScreenshotUploader
-import com.example.snapharbor.network.server.ServerAvailabilityChecker
+import com.example.snapharbor.events.model.FileSentEvent
+import com.example.snapharbor.network.data.UploadManager
 import com.example.snapharbor.sql.provider.DatabaseProvider
 import com.example.snapharbor.sql.repository.EventRepository
 import kotlinx.coroutines.CoroutineScope
@@ -23,9 +26,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-class ScreenshotService() : Service() {
+class ScreenshotService : Service() {
     private var detector: LegacyScreenshotDetector? = null
-    private var uploader: ScreenshotUploader? = null
+    private var uploadManager: UploadManager? = null
 
     private lateinit var fileEventHandler: FileEventHandler
     private lateinit var eventLogger: EventLogger
@@ -51,14 +54,16 @@ class ScreenshotService() : Service() {
         super.onCreate()
         createNotificationChannel()
 
-        val eventRepository = EventRepository(DatabaseProvider
-            .getDatabase(this)
-            .eventDao())
+        val eventRepository = EventRepository(
+            DatabaseProvider
+                .getDatabase(this)
+                .eventDao()
+        )
 
         val eventMapper = EventMapperRegistry(mappers = listOf(FileSentEventMapper()))
 
         fileEventHandler = FileEventHandler(FileAnalyzer(this))
-        eventLogger = EventLogger(eventRepository, eventMapper);
+        eventLogger = EventLogger(eventRepository, eventMapper)
     }
 
     override fun onStartCommand(
@@ -127,19 +132,28 @@ class ScreenshotService() : Service() {
                 return START_NOT_STICKY
             }
 
-            uploader = ScreenshotUploader(this, server)
+            val manager = UploadManager.from(this, server)
+            uploadManager = manager
 
-            detector = LegacyScreenshotDetector(this) {
-                uri -> serviceScope.launch {
+            detector = LegacyScreenshotDetector(this) { uri ->
+                serviceScope.launch {
                     try {
-                        eventLogger.log(fileEventHandler, uri)
+                        val appEvent = fileEventHandler.handle(uri)
+                        try {
+                            eventLogger.persist(appEvent)
+                        } catch (e: Exception) {
+                            Log.i("ScreenshotRelay", "Ошибка записи лога", e)
+                        }
+
+                        if (appEvent is FileSentEvent) {
+                            manager.upload(appEvent)
+                        }
                     } catch (e: Exception) {
                         Log.i("ScreenshotRelay", "Ошибка обработки файла", e)
                     }
                 }
 
                 Log.i("ScreenshotRelay", "Обнаружен скриншот: $uri")
-                uploader?.upload(uri)
             }
 
             detector?.start()
@@ -157,8 +171,7 @@ class ScreenshotService() : Service() {
     private fun stopMonitoring() {
         detector?.stop()
         detector = null
-        uploader?.shutdown()
-        uploader = null
+        uploadManager = null
         isRunning = false
 
         ServiceCompat.stopForeground(

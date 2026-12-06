@@ -12,6 +12,8 @@
     <color name="text_on_green">#FF052E16</color>
     <color name="danger">#FFF87171</color>
     <color name="danger_dim">#33F87171</color>
+    <color name="warning">#FFFBBF24</color>
+    <color name="warning_dim">#33FBBF24</color>
     <color name="status_idle">#FF64786C</color>
     <color name="handle">#66FFFFFF</color>
     <color name="ripple_light">#33FFFFFF</color>

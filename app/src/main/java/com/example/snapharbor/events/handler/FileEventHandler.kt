@@ -17,7 +17,7 @@ class FileEventHandler(
             fileName = result.metadata?.name.toString(),
             mimeType = result.metadata?.mimeType,
             extension = result.metadata?.extension,
-            sha256 = result.sha256,
+            sha256 = result.sha256 ?: input.toString(),
             sizeBytes = result.metadata?.sizeBytes ?: 0L,
             lastModified = result.metadata?.lastModified?.toString(),
             format = result.format,

@@ -37,5 +37,8 @@ data class UploadQueueEntity(
     val createdAt: Long = System.currentTimeMillis(),
 
     @ColumnInfo(name = "updated_at")
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+
+    @ColumnInfo(name = "next_attempt_at")
+    val nextAttemptAt: Long = 0
 )

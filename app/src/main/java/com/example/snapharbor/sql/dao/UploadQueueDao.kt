@@ -30,6 +30,23 @@ interface UploadQueueDao {
         status: UploadStatus
     ): UploadQueueEntity?
 
+    @Query(
+        """
+        SELECT COUNT(*) FROM upload_queue
+        WHERE status IN (:statuses)
+        """
+    )
+    suspend fun countByStatuses(statuses: List<UploadStatus>): Int
+
+    @Query(
+        """
+        SELECT * FROM upload_queue
+        WHERE status != :completed
+        ORDER BY created_at ASC
+        """
+    )
+    suspend fun getVisible(completed: UploadStatus): List<UploadQueueEntity>
+
     @Update
     suspend fun update(item: UploadQueueEntity)
 
