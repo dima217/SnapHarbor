@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -44,6 +45,8 @@ dependencies {
     implementation(libs.androidx.room3.runtime)
     implementation(libs.androidx.work.runtime.ktx)
     ksp(libs.androidx.room3.compiler)
+
+    implementation(kotlin("reflect"))
 
     implementation(libs.androidx.sqlite.bundled)
 

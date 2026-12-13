@@ -141,6 +141,7 @@ class ScreenshotService : Service() {
                         val appEvent = fileEventHandler.handle(uri)
                         try {
                             eventLogger.persist(appEvent)
+                            Log.i("ScreenshotRelay", "Лог успешно записан")
                         } catch (e: Exception) {
                             Log.i("ScreenshotRelay", "Ошибка записи лога", e)
                         }
