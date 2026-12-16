@@ -2,9 +2,17 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:background="@drawable/bg_draggable_panel"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="16dp"
     android:orientation="vertical">
 
+
     <LinearLayout
+        android:id="@+id/dragHandle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -19,15 +27,14 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/queueBackButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:text="@string/back"
-            android:textAllCaps="false"
-            android:textColor="@color/accent_green" />
+        <ImageButton
+            android:id="@+id/closeButton"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            tools:ignore="TouchTargetSizeCheck"
+            android:background="@drawable/bg_close"
+            android:contentDescription="@string/close"
+            android:src="@drawable/ic_close" />
     </LinearLayout>
 
     <TextView
@@ -41,11 +48,11 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxHeight="220dp"
+        android:maxHeight="180dp"
         android:overScrollMode="ifContentScrolls">
 
         <LinearLayout
-            android:id="@+id/queueContainer"
+            android:id="@+id/queueContentHost"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
