@@ -23,8 +23,8 @@ class QueueSettings(
 
     companion object {
         const val DEFAULT_LIMIT = 10
-        const val MIN_LIMIT = 1
-        const val MAX_LIMIT = 100
+        private const val MIN_LIMIT = 1
+        private const val MAX_LIMIT = 100
 
         private const val PREFS_NAME = "queue_settings"
         private const val KEY_MAX_SIZE = "max_queue_size"
