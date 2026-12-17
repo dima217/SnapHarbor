@@ -9,8 +9,16 @@ android {
     namespace = "com.example.snapharbor"
     compileSdk = 35
 
+    ndkVersion = "29.0.13113456"
+
     buildFeatures {
         viewBinding = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
     }
 
     defaultConfig {
@@ -19,6 +27,10 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

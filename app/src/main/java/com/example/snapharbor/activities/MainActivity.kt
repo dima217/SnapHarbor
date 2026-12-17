@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -16,6 +17,7 @@ import android.widget.ImageButton
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.example.snapharbor.NativeBridge
 import com.example.snapharbor.R
 import com.example.snapharbor.ScreenshotService
 import com.example.snapharbor.config.ServerConfig
@@ -56,6 +58,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val nativeBridge = NativeBridge()
+        val version = nativeBridge.nativeVersion()
+
+        Log.d("NativeBridge", version)
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
