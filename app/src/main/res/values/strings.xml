@@ -41,4 +41,16 @@
     <string name="queue_status_uploading">Отправка</string>
     <string name="queue_status_failed">Ошибка</string>
     <string name="queue_attempts">Попыток: %d</string>
+    <string name="smb_auth_title">SMB Authentication</string>
+    <string name="smb_auth_description">Enter your Windows credentials to access the shared folder.</string>
+    <string name="smb_server_found">Discovered</string>
+    <string name="smb_credentials_label">Credentials</string>
+    <string name="smb_username">Username</string>
+    <string name="smb_username_hint">Windows username</string>
+    <string name="smb_password">Password</string>
+    <string name="smb_password_hint">Windows account password</string>
+    <string name="smb_share_name">Shared folder</string>
+    <string name="smb_share_hint">Share name</string>
+    <string name="smb_save_credentials">Save credentials on this device</string>
+    <string name="smb_connect">Connect</string>
 </resources>

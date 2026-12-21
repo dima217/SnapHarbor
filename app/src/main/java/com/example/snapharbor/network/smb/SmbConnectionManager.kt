@@ -43,7 +43,6 @@ class SmbConnectionManager(private val smbContext: SmbContext) {
         } else {
             SmbConnectionState.ERROR
         }
-
         return result;
     }
 

@@ -1,7 +1,8 @@
-package com.example.snapharbor.ui
+package com.example.snapharbor.activities.ui
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -70,6 +71,7 @@ class SwipeDismissLayout @JvmOverloads constructor(
         return dragging
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val target = dismissTarget ?: return super.onTouchEvent(event)
         if (dismissing) return true

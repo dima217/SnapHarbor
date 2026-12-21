@@ -1,6 +1,6 @@
 package com.example.snapharbor.network.smb
 
-import com.example.snapharbor.NativeBridge
+import com.example.snapharbor.jni.NativeBridge
 
 class SmbContext {
     var nativeBridge: NativeBridge = NativeBridge()

@@ -1,4 +1,4 @@
-package com.example.snapharbor
+package com.example.snapharbor.jni
 
 class NativeBridge {
 

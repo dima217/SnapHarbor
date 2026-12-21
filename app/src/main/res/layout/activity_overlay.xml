@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.example.snapharbor.ui.SwipeDismissLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.example.snapharbor.activities.ui.SwipeDismissLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/swipeDismiss"
     android:layout_width="match_parent"
@@ -91,4 +91,4 @@
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
     </LinearLayout>
-</com.example.snapharbor.ui.SwipeDismissLayout>
+</com.example.snapharbor.activities.ui.SwipeDismissLayout>

@@ -1,4 +1,4 @@
-package com.example.snapharbor
+package com.example.snapharbor.data.observer
 
 import android.content.ContentUris
 import android.content.Context

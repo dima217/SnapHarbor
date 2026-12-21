@@ -1,4 +1,4 @@
-package com.example.snapharbor
+package com.example.snapharbor.services
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +11,8 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.example.file_intelligence.FileAnalyzer
+import com.example.snapharbor.data.observer.LegacyScreenshotDetector
+import com.example.snapharbor.R
 import com.example.snapharbor.activities.MainActivity
 import com.example.snapharbor.config.ServerConfig
 import com.example.snapharbor.events.EventLogger

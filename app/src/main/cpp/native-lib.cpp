@@ -3,7 +3,7 @@
 
 extern "C"
 JNIEXPORT jlong JNICALL
-Java_com_example_snapharbor_NativeBridge_nativeCreateContext(
+Java_com_example_snapharbor_jni_NativeBridge_nativeCreateContext(
         JNIEnv* env,
         jobject /* this */
 ) {
@@ -18,7 +18,7 @@ Java_com_example_snapharbor_NativeBridge_nativeCreateContext(
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_com_example_snapharbor_NativeBridge_nativeDestroyContext(
+Java_com_example_snapharbor_jni_NativeBridge_nativeDestroyContext(
         JNIEnv* env,
         jobject /* this */,
         jlong contextHandle
@@ -34,7 +34,7 @@ Java_com_example_snapharbor_NativeBridge_nativeDestroyContext(
 
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_com_example_snapharbor_NativeBridge_nativeVersion(
+Java_com_example_snapharbor_jni_NativeBridge_nativeVersion(
         JNIEnv* env,
         jobject /* this */
 ) {
@@ -43,7 +43,7 @@ Java_com_example_snapharbor_NativeBridge_nativeVersion(
 
 extern "C"
 JNIEXPORT jboolean JNICALL
-Java_com_example_snapharbor_NativeBridge_nativeSetVersion(
+Java_com_example_snapharbor_jni_NativeBridge_nativeSetVersion(
         JNIEnv* env,
         jobject /* this */,
         jlong contextHandle
@@ -61,7 +61,7 @@ Java_com_example_snapharbor_NativeBridge_nativeSetVersion(
 
 extern "C"
 JNIEXPORT jint JNICALL
-Java_com_example_snapharbor_NativeBridge_nativeConnectShare(
+Java_com_example_snapharbor_jni_NativeBridge_nativeConnectShare(
      JNIEnv* env,
      jobject,
      jlong contextHandle,

@@ -1,8 +1,6 @@
-
 package com.example.snapharbor.activities
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
@@ -10,41 +8,38 @@ import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.ImageButton
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
-import com.example.snapharbor.NativeBridge
 import com.example.snapharbor.R
-import com.example.snapharbor.ScreenshotService
+import com.example.snapharbor.jni.NativeBridge
+import com.example.snapharbor.services.ScreenshotService
 import com.example.snapharbor.config.ServerConfig
+import com.example.snapharbor.databinding.ActivityOverlayBinding
 import com.example.snapharbor.databinding.PanelHomeBinding
+import com.example.snapharbor.databinding.PanelComputersBinding
 import com.example.snapharbor.network.controllers.ServerDiscoveryController
 import com.example.snapharbor.network.nsd.ServerInfo
 import com.example.snapharbor.network.server.ServerAvailabilityChecker
-import com.example.snapharbor.ui.SwipeDismissLayout
-import com.google.android.material.button.MaterialButton
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.example.snapharbor.activities.ui.animations.finishWithExitAnimation
+import kotlinx.coroutines.*
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var swipeDismiss: SwipeDismissLayout
-    private lateinit var panel: View
-    private lateinit var contentHost: ViewGroup
+    // ---------------------------------------------------------
+    // VIEW BINDING
+    // ---------------------------------------------------------
+
+    private lateinit var binding: ActivityOverlayBinding
 
     private var homeBinding: PanelHomeBinding? = null
-    private var computersView: View? = null
+    private var computersBinding: PanelComputersBinding? = null
+
+    // ---------------------------------------------------------
+    // NETWORK
+    // ---------------------------------------------------------
 
     private var serverDiscoveryController: ServerDiscoveryController? = null
     private var availabilityJob: Job? = null
@@ -55,6 +50,10 @@ class MainActivity : AppCompatActivity() {
     private val availabilityChecker by lazy {
         ServerAvailabilityChecker(this)
     }
+
+    // ---------------------------------------------------------
+    // ACTIVITY LIFECYCLE
+    // ---------------------------------------------------------
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,42 +71,12 @@ class MainActivity : AppCompatActivity() {
 
         setFinishOnTouchOutside(true)
 
-        setContentView(R.layout.activity_overlay)
+        binding = ActivityOverlayBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
         applyFullWidthWindow()
 
-        swipeDismiss = findViewById(R.id.swipeDismiss)
-        panel = findViewById(R.id.panel)
-        contentHost = findViewById(R.id.contentHost)
-
-        swipeDismiss.dismissTarget = panel
-        swipeDismiss.onDismiss = {
-            closeWidget()
-        }
-
-        findViewById<ImageButton>(R.id.closeButton).setOnClickListener {
-            swipeDismiss.dismiss(panel)
-        }
-
-        panel.setOnApplyWindowInsetsListener { view, insets ->
-
-            val bottom = if (Build.VERSION.SDK_INT >= 30) {
-                insets.getInsets(
-                    WindowInsets.Type.systemBars()
-                ).bottom
-            } else {
-                @Suppress("DEPRECATION")
-                insets.systemWindowInsetBottom
-            }
-
-            view.setPadding(
-                view.paddingLeft,
-                view.paddingTop,
-                view.paddingRight,
-                (20 * resources.displayMetrics.density).toInt() + bottom
-            )
-
-            insets
-        }
+        setupOverlay()
 
         showHome()
     }
@@ -115,17 +84,6 @@ class MainActivity : AppCompatActivity() {
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         applyFullWidthWindow()
-    }
-
-    private fun applyFullWidthWindow() {
-        window.setGravity(
-            Gravity.BOTTOM or Gravity.FILL_HORIZONTAL
-        )
-
-        window.setLayout(
-            resources.displayMetrics.widthPixels,
-            WindowManager.LayoutParams.WRAP_CONTENT
-        )
     }
 
     override fun onResume() {
@@ -149,24 +107,65 @@ class MainActivity : AppCompatActivity() {
         uiScope.cancel()
 
         homeBinding = null
-        computersView = null
+        computersBinding = null
 
         super.onDestroy()
     }
 
-    private fun closeWidget() {
-        finishAndRemoveTask()
+    // ---------------------------------------------------------
+    // OVERLAY
+    // ---------------------------------------------------------
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            overrideActivityTransition(
-                Activity.OVERRIDE_TRANSITION_CLOSE,
-                0,
-                R.anim.overlay_exit
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            overridePendingTransition(0, R.anim.overlay_exit)
+    private fun setupOverlay() = with(binding) {
+
+        swipeDismiss.dismissTarget = panel
+
+        swipeDismiss.onDismiss = {
+            closeWidget()
         }
+
+        closeButton.setOnClickListener {
+            swipeDismiss.dismiss(panel)
+        }
+
+        panel.setOnApplyWindowInsetsListener { view, insets ->
+
+            val bottom = if (Build.VERSION.SDK_INT >= 30) {
+                insets.getInsets(
+                    WindowInsets.Type.systemBars()
+                ).bottom
+            } else {
+                @Suppress("DEPRECATION")
+                insets.systemWindowInsetBottom
+            }
+
+            view.setPadding(
+                view.paddingLeft,
+                view.paddingTop,
+                view.paddingRight,
+                (20 * resources.displayMetrics.density).toInt() + bottom
+            )
+
+            insets
+        }
+    }
+
+    private fun applyFullWidthWindow() {
+        window.setGravity(
+            Gravity.BOTTOM or Gravity.FILL_HORIZONTAL
+        )
+
+        window.setLayout(
+            resources.displayMetrics.widthPixels,
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun closeWidget() {
+        finishWithExitAnimation(
+            exitAnimation = R.anim.overlay_exit,
+            removeTask = true
+        )
     }
 
     // ---------------------------------------------------------
@@ -176,21 +175,21 @@ class MainActivity : AppCompatActivity() {
     private fun showHome() {
         stopServerDiscovery()
 
-        val binding = homeBinding ?: PanelHomeBinding.inflate(
+        val home = homeBinding ?: PanelHomeBinding.inflate(
             layoutInflater,
-            contentHost,
+            binding.contentHost,
             false
-        ).also { binding ->
+        ).also { home ->
 
-            binding.chooseComputerButton.setOnClickListener {
+            home.chooseComputerButton.setOnClickListener {
                 showComputers()
             }
 
-            binding.disconnectButton.setOnClickListener {
+            home.disconnectButton.setOnClickListener {
                 disconnectDevice()
             }
 
-            binding.toggleMonitoringButton.setOnClickListener {
+            home.toggleMonitoringButton.setOnClickListener {
                 if (ScreenshotService.isRunning) {
                     stopMonitoring()
                 } else {
@@ -198,15 +197,15 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            binding.openQueueButton.setOnClickListener {
+            home.openQueueButton.setOnClickListener {
                 openQueue()
             }
 
-            homeBinding = binding
+            homeBinding = home
         }
 
-        contentHost.removeAllViews()
-        contentHost.addView(binding.root)
+        binding.contentHost.removeAllViews()
+        binding.contentHost.addView(home.root)
 
         bindHome()
         startAvailabilityWatch()
@@ -234,14 +233,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun refreshConnectionBanner() {
-        val binding = homeBinding ?: return
+        val home = homeBinding ?: return
 
-        if (binding.root.parent == null) return
+        if (home.root.parent == null) return
 
         val server = ServerConfig.getServer(this)
 
         if (server == null) {
-            binding.connectionLostCard.visibility = View.GONE
+            home.connectionLostCard.visibility = View.GONE
             return
         }
 
@@ -249,7 +248,7 @@ class MainActivity : AppCompatActivity() {
             availabilityChecker.isAvailable()
         }
 
-        binding.connectionLostCard.visibility =
+        home.connectionLostCard.visibility =
             if (available) View.GONE else View.VISIBLE
     }
 
@@ -259,12 +258,12 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetTextI18n")
     private fun bindHome(runningOverride: Boolean? = null) {
-        val binding = homeBinding ?: return
+        val home = homeBinding ?: return
 
         val server = ServerConfig.getServer(this)
         val running = runningOverride ?: ScreenshotService.isRunning
 
-        with(binding) {
+        with(home) {
 
             statusTitle.setText(
                 if (running) R.string.status_monitoring
@@ -281,6 +280,7 @@ class MainActivity : AppCompatActivity() {
             )
 
             toggleMonitoringButton.apply {
+
                 setText(
                     if (running) R.string.stop_monitoring
                     else R.string.start_monitoring
@@ -316,6 +316,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (server == null) {
+
                 deviceName.setText(R.string.no_computer)
                 deviceAddress.setText(R.string.no_computer_hint)
 
@@ -324,7 +325,9 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 disconnectButton.visibility = View.GONE
+
             } else {
+
                 deviceName.text = server.name
                 deviceAddress.text = "${server.host}:${server.port}"
 
@@ -342,28 +345,30 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------
 
     private fun showComputers() {
-        val view = computersView ?: layoutInflater.inflate(
-            R.layout.panel_computers,
-            contentHost,
-            false
-        ).also {
 
-            computersView = it
+        val computers = computersBinding
+            ?: PanelComputersBinding.inflate(
+                layoutInflater,
+                binding.contentHost,
+                false
+            ).also { computers ->
 
-            it.findViewById<MaterialButton>(
-                R.id.backButton
-            ).setOnClickListener {
-                showHome()
+                computersBinding = computers
+
+                computers.backButton.setOnClickListener {
+                    showHome()
+                }
             }
-        }
 
-        contentHost.removeAllViews()
-        contentHost.addView(view)
+        binding.contentHost.removeAllViews()
+        binding.contentHost.addView(computers.root)
 
-        setupServerDiscovery(view)
+        setupServerDiscovery(computers)
     }
 
-    private fun setupServerDiscovery(view: View) {
+    private fun setupServerDiscovery(
+        computers: PanelComputersBinding
+    ) {
         if (serverDiscoveryController != null) {
             serverDiscoveryController?.startServerDiscovery()
             return
@@ -371,18 +376,9 @@ class MainActivity : AppCompatActivity() {
 
         serverDiscoveryController = ServerDiscoveryController(
             activity = this,
-
-            statusText = view.findViewById(
-                R.id.discoveryStatus
-            ),
-
-            serversContainer = view.findViewById(
-                R.id.serversContainer
-            ),
-
-            refreshButton = view.findViewById(
-                R.id.refreshButton
-            )
+            statusText = computers.discoveryStatus,
+            serversContainer = computers.serversContainer,
+            refreshButton = computers.refreshButton
         ) { server ->
             connectToServer(server)
         }
