@@ -1,5 +1,7 @@
 package com.example.snapharbor.jni
 
+import com.example.snapharbor.network.smb.SmbFileInfo
+
 class NativeBridge {
 
     companion object {
@@ -21,4 +23,33 @@ class NativeBridge {
                                     share: String,
                                     username: String,
                                     password: String) : Int
+
+    external fun nativeConnectShareAsync(
+        contextHandle: Long,
+        server: String,
+        share: String,
+        username: String,
+        password: String,
+        callback: SmbConnectCallback
+    ): Int
+
+    external fun nativeListFiles(
+        contextHandle: Long,
+        path: String
+    ): Array<SmbFileInfo>
+
+    external fun nativeCreateDirectory(
+        contextHandle: Long,
+        path: String
+    ): Int
+
+    external fun nativeDeleteFile(
+        contextHandle: Long,
+        path: String
+    ): Int
+
+    external fun nativeDeleteDirectory(
+        contextHandle: Long,
+        path: String
+    ): Int
 }

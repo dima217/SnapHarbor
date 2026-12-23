@@ -1,5 +1,10 @@
 package com.example.snapharbor.network.smb
 
+import com.example.snapharbor.jni.SmbConnectCallback
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+
 enum class SmbConnectionState {
     DISCONNECTED,
     CONNECTING,
@@ -14,18 +19,26 @@ data class SmbConnectionConfig(
     val password: String
 )
 
-class SmbConnectionManager(private val smbContext: SmbContext) {
+data class SmbConnectResult(
+    val success: Boolean,
+    val errorMessage: String? = null,
+    val code: Int = 0
+)
+
+class SmbConnectionManager(
+    private val smbContext: SmbContext
+) {
     private val contextHandle = smbContext.contextHandle
 
-    var state: SmbConnectionState =
-        SmbConnectionState.DISCONNECTED
+    @Volatile
+    var state = SmbConnectionState.DISCONNECTED
         private set
 
-    fun connect(config: SmbConnectionConfig) : Int {
+    fun connect(config: SmbConnectionConfig): Int {
 
         if (!smbContext.isCreated) {
             state = SmbConnectionState.ERROR
-            return -1;
+            return -1
         }
 
         state = SmbConnectionState.CONNECTING
@@ -43,7 +56,89 @@ class SmbConnectionManager(private val smbContext: SmbContext) {
         } else {
             SmbConnectionState.ERROR
         }
-        return result;
+
+        return result
+    }
+
+    suspend fun connectAsync(
+        config: SmbConnectionConfig
+    ): SmbConnectResult {
+
+        if (!smbContext.isCreated) {
+            state = SmbConnectionState.ERROR
+
+            return SmbConnectResult(
+                success = false,
+                errorMessage = "SMB context is not created",
+                code = -1
+            )
+        }
+
+        state = SmbConnectionState.CONNECTING
+
+        return try {
+            val result = suspendCancellableCoroutine { continuation ->
+
+                val completed = AtomicBoolean(false)
+
+                val callback = object : SmbConnectCallback {
+                    override fun onConnectResult(
+                        success: Boolean,
+                        errorMessage: String?
+                    ) {
+                        if (!completed.compareAndSet(false, true)) {
+                            return
+                        }
+
+                        if (continuation.isActive) {
+                            continuation.resume(
+                                SmbConnectResult(
+                                    success = success,
+                                    errorMessage = errorMessage,
+                                    code = if (success) 0 else -1
+                                )
+                            )
+                        }
+                    }
+                }
+
+                val startResult =
+                    smbContext.nativeBridge.nativeConnectShareAsync(
+                        contextHandle = contextHandle,
+                        server = config.server,
+                        share = config.share,
+                        username = config.username,
+                        password = config.password,
+                        callback = callback
+                    )
+
+                if (startResult < 0 &&
+                    completed.compareAndSet(false, true)
+                ) {
+                    if (continuation.isActive) {
+                        continuation.resume(
+                            SmbConnectResult(
+                                success = false,
+                                errorMessage = "Failed to start connection",
+                                code = startResult
+                            )
+                        )
+                    }
+                }
+            }
+
+            state = if (result.success) {
+                SmbConnectionState.CONNECTED
+            } else {
+                SmbConnectionState.ERROR
+            }
+
+            result
+
+        } catch (e: Exception) {
+            state = SmbConnectionState.ERROR
+            throw e
+        }
     }
 
     private fun destroyConnection() {

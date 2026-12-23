@@ -1,5 +1,82 @@
 #include <jni.h>
 #include <smb2/libsmb2.h>
+#include <thread>
+#include <atomic>
+#include <map>
+#include <mutex>
+#include <poll.h>
+#include <cerrno>
+
+struct ConnectCallbackContext {
+    JavaVM* jvm;
+    jobject javaCallback;
+    jmethodID onConnectResult;
+};
+
+void connect_callback(struct smb2_context *smb2, int status,
+        void *command_data, void *private_data) {
+
+    auto* ctx = static_cast<ConnectCallbackContext*>(private_data);
+    if (!ctx) {
+        return;
+    }
+
+    bool isError = (status != 0);
+    const char* errorMessage = nullptr;
+
+    if (isError) {
+        int err = nterror_to_errno(status);
+
+        const char* nStr = nterror_to_str(status);
+
+        errorMessage = smb2_get_error(smb2);
+
+        if (!errorMessage || errorMessage[0] == '\0') {
+            errorMessage = nStr;
+        }
+
+        (void)err;
+    }
+
+    JNIEnv* env = nullptr;
+    bool attached = false;
+
+    if (ctx->jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (ctx->jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) {
+            return;
+        }
+        attached = true;
+    }
+
+    if (env && ctx->javaCallback && ctx->onConnectResult) {
+        jboolean jSuccess = isError ? JNI_FALSE : JNI_TRUE;
+        jstring jErrorMessage = nullptr;
+
+        if (isError && errorMessage) {
+            jErrorMessage = env->NewStringUTF(errorMessage);
+        }
+
+        env->CallVoidMethod(ctx->javaCallback,
+                            ctx->onConnectResult,
+                            jSuccess,
+                            jErrorMessage
+                            );
+
+        if (jErrorMessage) {
+            env->DeleteLocalRef(jErrorMessage);
+        }
+    }
+
+    if (attached) {
+        ctx->jvm->DetachCurrentThread();
+    }
+
+    if (env && ctx->javaCallback) {
+        env->DeleteGlobalRef(ctx->javaCallback);
+    }
+
+    delete ctx;
+}
 
 extern "C"
 JNIEXPORT jlong JNICALL
@@ -111,4 +188,167 @@ Java_com_example_snapharbor_jni_NativeBridge_nativeConnectShare(
     env->ReleaseStringUTFChars(password, passwordStr);
 
     return result;
+}
+
+struct EventLoopState {
+    struct smb2_context* smb2{};
+    std::atomic<bool> stop{false};
+    std::thread* thread = nullptr;
+};
+
+static void eventLoopMain(EventLoopState* state) {
+    while (!state->stop.load()) {
+        struct pollfd pfd{};
+        pfd.fd = smb2_get_fd(state->smb2);
+        pfd.events = static_cast<short>(smb2_which_events(state->smb2));
+        pfd.revents = 0;
+
+        if (pfd.fd < 0) break;
+
+        int rc = poll(&pfd, 1, 100);
+        if (rc < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (rc == 0) continue;
+
+        if (smb2_service(state->smb2, pfd.revents) < 0) break;
+    }
+}
+
+static std::mutex g_loopMutex;
+static std::map<struct smb2_context*, EventLoopState*> g_loops;
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_example_snapharbor_jni_NativeBridge_nativeStartEventLoop(
+        JNIEnv*, jobject, jlong contextHandle) {
+    auto* smb2 = reinterpret_cast<struct smb2_context*>(contextHandle);
+    if (!smb2) return JNI_FALSE;
+
+    std::lock_guard<std::mutex> lock(g_loopMutex);
+    if (g_loops.count(smb2)) return JNI_TRUE;
+
+    auto* state = new EventLoopState();
+    state->smb2 = smb2;
+    state->stop.store(false);
+    state->thread = new std::thread(eventLoopMain, state);
+    g_loops[smb2] = state;
+    return JNI_TRUE;
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_example_snapharbor_jni_NativeBridge_nativeStopEventLoop(
+        JNIEnv*, jobject, jlong contextHandle) {
+    auto* smb2 = reinterpret_cast<struct smb2_context*>(contextHandle);
+    if (!smb2) return;
+
+    EventLoopState* state = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_loopMutex);
+        auto it = g_loops.find(smb2);
+        if (it == g_loops.end()) return;
+        state = it->second;
+        g_loops.erase(it);
+    }
+
+    state->stop.store(true);
+    if (state->thread && state->thread->joinable()) {
+        state->thread->join();
+    }
+    delete state->thread;
+    delete state;
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_example_snapharbor_jni_NativeBridge_nativeConnectShareAsync(
+        JNIEnv* env,
+        jobject /* this */,
+        jlong contextHandle,
+        jstring server,
+        jstring share,
+        jstring username,
+        jstring password,
+        jobject javaCallback
+) {
+
+    auto* smb2 = reinterpret_cast<struct smb2_context*>(contextHandle);
+    if (smb2 == nullptr ||
+        server == nullptr ||
+        share == nullptr ||
+        username == nullptr ||
+        password == nullptr ||
+        javaCallback == nullptr) {
+        return -1;
+    }
+
+    JavaVM* jvm = nullptr;
+    if (env->GetJavaVM(&jvm) != JNI_OK || jvm == nullptr) {
+        return -1;
+    }
+
+    jclass cls = env->GetObjectClass(javaCallback);
+    if (cls == nullptr) {
+        return -1;
+    }
+    jmethodID onConnectResult = env->GetMethodID(
+            cls,
+            "onConnectResult",
+            "(ZLjava/lang/String;)V"
+    );
+    env->DeleteLocalRef(cls);
+    if (onConnectResult == nullptr) {
+        return -1;
+    }
+
+    auto* ctx = new ConnectCallbackContext();
+    ctx->jvm = jvm;
+    ctx->javaCallback = env->NewGlobalRef(javaCallback);
+    ctx->onConnectResult = onConnectResult;
+
+    if (ctx->javaCallback == nullptr) {
+        delete ctx;
+        return -1;
+    }
+
+    const char* serverStr = env->GetStringUTFChars(server, nullptr);
+    const char* shareStr = env->GetStringUTFChars(share, nullptr);
+    const char* usernameStr = env->GetStringUTFChars(username, nullptr);
+    const char* passwordStr = env->GetStringUTFChars(password, nullptr);
+
+    if (!serverStr || !shareStr || !usernameStr || !passwordStr) {
+        if (serverStr) env->ReleaseStringUTFChars(server, serverStr);
+        if (shareStr) env->ReleaseStringUTFChars(share, shareStr);
+        if (usernameStr) env->ReleaseStringUTFChars(username, usernameStr);
+        if (passwordStr) env->ReleaseStringUTFChars(password, passwordStr);
+        env->DeleteGlobalRef(ctx->javaCallback);
+        delete ctx;
+        return -1;
+    }
+
+    smb2_set_password(smb2, passwordStr);
+
+    int rc = smb2_connect_share_async(
+            smb2,
+            serverStr,
+            shareStr,
+            usernameStr,
+            connect_callback,
+            ctx
+    );
+
+    env->ReleaseStringUTFChars(server, serverStr);
+    env->ReleaseStringUTFChars(share, shareStr);
+    env->ReleaseStringUTFChars(username, usernameStr);
+    env->ReleaseStringUTFChars(password, passwordStr);
+
+    if (rc < 0) {
+        env->DeleteGlobalRef(ctx->javaCallback);
+        delete ctx;
+        return rc;
+    }
+
+    return 0;
 }

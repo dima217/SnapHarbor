@@ -7,10 +7,10 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.example.snapharbor.config.ServerConfig
 import com.example.snapharbor.databinding.ActivitySmbAuthBinding
+import com.example.snapharbor.jni.SmbConnectCallback
+import com.example.snapharbor.network.smb.SmbConnectResult
 import com.example.snapharbor.network.smb.SmbConnectionConfig
-import com.example.snapharbor.network.smb.SmbConnectionManager
 import com.example.snapharbor.network.smb.SmbSession
-import com.example.snapharbor.network.smb.SmbSession.smbContext
 import com.example.snapharbor.security.SmbCredentialsStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,8 +24,6 @@ class SmbAuthActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySmbAuthBinding
 
-    private lateinit var connectionManager: SmbConnectionManager
-
     private lateinit var credentialsStorage: SmbCredentialsStorage
 
     private val connectionInfo = ServerConfig.getServer(this)
@@ -34,35 +32,33 @@ class SmbAuthActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        SmbSession.create()
 
         binding = ActivitySmbAuthBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
-        connectionManager = SmbConnectionManager(smbContext)
 
         credentialsStorage = SmbCredentialsStorage(this)
 
         setupListeners()
     }
 
-    @SuppressLint("SetTextI18n")
     private suspend fun testConnection(
         share: String,
         username: String,
         password: String
-    ) : Int = withContext(Dispatchers.IO) {
+    ) : SmbConnectResult  {
         val server = connectionInfo
-            ?: return@withContext -1
+            ?: return SmbConnectResult(false, "Nothing to connect", -1)
 
-       connectionManager.connect(
-            SmbConnectionConfig(
-                server = server.host,
-                share = share,
-                username = username,
-                password = password
-            )
-        )
+       return SmbSession.connect { manager ->
+           manager.connectAsync(
+                SmbConnectionConfig(
+                    server = server.host,
+                    share = share,
+                    username = username,
+                    password = password
+                )
+           )
+       }
     }
 
     private fun openFolderManager() {
@@ -95,7 +91,7 @@ class SmbAuthActivity : AppCompatActivity() {
                         password
                     )
 
-                    if (result == 0) {
+                    if (result.success) {
                         if (saveCredentials) {
                             withContext(Dispatchers.IO) {
                                 credentialsStorage.save(
@@ -108,7 +104,7 @@ class SmbAuthActivity : AppCompatActivity() {
                         openFolderManager()
                     } else {
                         showConnectionError(
-                            "Connection failed: $result"
+                            "Connection failed: ${result.errorMessage}"
                         )
                     }
                 } catch (e: CancellationException) {
