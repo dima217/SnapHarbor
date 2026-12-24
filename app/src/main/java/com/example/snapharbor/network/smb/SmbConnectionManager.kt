@@ -1,6 +1,6 @@
 package com.example.snapharbor.network.smb
 
-import com.example.snapharbor.jni.SmbConnectCallback
+import com.example.snapharbor.jni.callbacks.SmbConnectCallback
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume

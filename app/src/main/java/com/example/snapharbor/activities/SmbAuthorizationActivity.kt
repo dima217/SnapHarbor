@@ -1,13 +1,11 @@
 package com.example.snapharbor.activities
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.example.snapharbor.config.ServerConfig
 import com.example.snapharbor.databinding.ActivitySmbAuthBinding
-import com.example.snapharbor.jni.SmbConnectCallback
 import com.example.snapharbor.network.smb.SmbConnectResult
 import com.example.snapharbor.network.smb.SmbConnectionConfig
 import com.example.snapharbor.network.smb.SmbSession
