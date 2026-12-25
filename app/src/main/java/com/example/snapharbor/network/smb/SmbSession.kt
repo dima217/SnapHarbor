@@ -12,7 +12,7 @@ object SmbSession {
     private val mutex = Mutex()
     private val closing = AtomicBoolean(false)
 
-    private var context: SmbContext? = null
+    var context: SmbContext? = null
     private var manager: SmbConnectionManager? = null
 
     suspend fun <T> connect(

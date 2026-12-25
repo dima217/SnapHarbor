@@ -59,9 +59,12 @@ class SmbAuthActivity : AppCompatActivity() {
        }
     }
 
-    private fun openFolderManager() {
+    private fun openFolderManager(share: String) {
         startActivity(
-            Intent(this, SmbFoldersActivity::class.java)
+            Intent(this, SmbFoldersActivity::class.java).apply {
+                putExtra(SmbFoldersActivity.EXTRA_INITIAL_PATH, "/")
+                putExtra(SmbFoldersActivity.EXTRA_SHARE, share)
+            }
         )
     }
 
@@ -99,7 +102,7 @@ class SmbAuthActivity : AppCompatActivity() {
                             }
                         }
 
-                        openFolderManager()
+                        openFolderManager(share)
                     } else {
                         showConnectionError(
                             "Connection failed: ${result.errorMessage}"

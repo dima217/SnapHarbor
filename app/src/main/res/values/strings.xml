@@ -53,4 +53,10 @@
     <string name="smb_share_hint">Share name</string>
     <string name="smb_save_credentials">Save credentials on this device</string>
     <string name="smb_connect">Connect</string>
+    <plurals name="smb_items_count">
+        <item quantity="one">%d элемент</item>
+        <item quantity="few">%d элемента</item>
+        <item quantity="many">%d элементов</item>
+        <item quantity="other">%d элементов</item>
+    </plurals>
 </resources>
