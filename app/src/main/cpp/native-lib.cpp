@@ -6,6 +6,13 @@
 #include <mutex>
 #include <poll.h>
 #include <cerrno>
+#include <vector>
+#include <string>
+#include <cstring>
+#include <chrono>
+
+static std::mutex g_smb2Mutex;
+static std::mutex g_loopMutex;
 
 struct ConnectCallbackContext {
     JavaVM* jvm;
@@ -43,6 +50,7 @@ void connect_callback(struct smb2_context *smb2, int status,
 
     if (ctx->jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
         if (ctx->jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) {
+            delete(ctx);
             return;
         }
         attached = true;
@@ -62,19 +70,23 @@ void connect_callback(struct smb2_context *smb2, int status,
                             jErrorMessage
                             );
 
+        if (env->ExceptionCheck()) {
+            env->ExceptionDescribe();
+            env->ExceptionClear();
+        }
+
         if (jErrorMessage) {
             env->DeleteLocalRef(jErrorMessage);
         }
-    }
-
-    if (attached) {
-        ctx->jvm->DetachCurrentThread();
     }
 
     if (env && ctx->javaCallback) {
         env->DeleteGlobalRef(ctx->javaCallback);
     }
 
+    if (attached) {
+        ctx->jvm->DetachCurrentThread();
+    }
     delete ctx;
 }
 
@@ -153,6 +165,7 @@ static jobjectArray buildSmbFileInfoArray(
     }
 
     env->DeleteLocalRef(cls);
+
     return arr;
 }
 
@@ -213,14 +226,11 @@ void list_files_callback(struct smb2_context* smb2, int status, void* command_da
         smb2_closedir(smb2, dir);
     }
 
-    struct smb2dir* dir = isError ? nullptr : static_cast<struct smb2dir*>(command_data);
-
     JNIEnv* env = nullptr;
     bool attached = false;
 
     if (ctx->jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
         if (ctx->jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) {
-            if (dir) smb2_closedir(smb2, dir);
             delete ctx;
             return;
         }
@@ -247,6 +257,11 @@ void list_files_callback(struct smb2_context* smb2, int status, void* command_da
                             jFiles
         );
 
+        if (env->ExceptionCheck()) {
+            env->ExceptionDescribe();
+            env->ExceptionClear();
+        }
+
         if (jErrorMessage) {
             env->DeleteLocalRef(jErrorMessage);
         }
@@ -255,9 +270,13 @@ void list_files_callback(struct smb2_context* smb2, int status, void* command_da
         }
     }
 
+    if (env && ctx->javaCallback) {
+        env->DeleteGlobalRef(ctx->javaCallback);
+    }
     if (attached) {
         ctx->jvm->DetachCurrentThread();
     }
+    delete(ctx);
 }
 
 extern "C"
@@ -273,22 +292,6 @@ Java_com_example_snapharbor_jni_NativeBridge_nativeCreateContext(
     }
 
     return reinterpret_cast<jlong>(smb2);
-}
-
-extern "C"
-JNIEXPORT void JNICALL
-Java_com_example_snapharbor_jni_NativeBridge_nativeDestroyContext(
-        JNIEnv* env,
-        jobject /* this */,
-        jlong contextHandle
-) {
-    auto* smb2 = reinterpret_cast<struct smb2_context*>(contextHandle);
-
-    if (smb2 == nullptr) {
-        return;
-    }
-
-    smb2_destroy_context(smb2);
 }
 
 extern "C"
@@ -313,7 +316,10 @@ Java_com_example_snapharbor_jni_NativeBridge_nativeSetVersion(
         return JNI_FALSE;
     }
 
-    smb2_set_version(smb2, SMB2_VERSION_ANY3);
+    {
+        std::lock_guard<std::mutex> lock(g_smb2Mutex);
+        smb2_set_version(smb2, SMB2_VERSION_ANY3);
+    }
 
     return JNI_TRUE;
 }
@@ -378,12 +384,9 @@ struct EventLoopState {
     std::thread* thread = nullptr;
 };
 
-static std::mutex g_smb2Mutex;
-
 static void eventLoopMain(EventLoopState* state) {
     while (!state->stop.load()) {
         struct pollfd pfd{};
-        pfd.fd = smb2_get_fd(state->smb2);
 
         {
             std::lock_guard<std::mutex> lock(g_smb2Mutex);
@@ -391,7 +394,10 @@ static void eventLoopMain(EventLoopState* state) {
             pfd.events = static_cast<short>(smb2_which_events(state->smb2));
         }
 
-        if (pfd.fd < 0) break;
+        if (pfd.fd < 0) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            continue;
+        }
 
         int rc = poll(&pfd, 1, 100);
         if (rc < 0) {
@@ -402,12 +408,11 @@ static void eventLoopMain(EventLoopState* state) {
 
         {
             std::lock_guard<std::mutex> lock(g_smb2Mutex);
-            if (smb2_service(state->smb2, pfd.revents) < 0) break;
+            if (smb2_service(state->smb2, pfd.revents) < 0) continue;
         }
     }
 }
 
-static std::mutex g_loopMutex;
 static std::map<struct smb2_context*, EventLoopState*> g_loops;
 
 extern "C"
@@ -519,9 +524,12 @@ Java_com_example_snapharbor_jni_NativeBridge_nativeConnectShareAsync(
         return -1;
     }
 
+    int rc;
+    {
+    std::lock_guard<std::mutex> lock(g_smb2Mutex);
     smb2_set_password(smb2, passwordStr);
 
-    int rc = smb2_connect_share_async(
+    rc = smb2_connect_share_async(
             smb2,
             serverStr,
             shareStr,
@@ -529,6 +537,7 @@ Java_com_example_snapharbor_jni_NativeBridge_nativeConnectShareAsync(
             connect_callback,
             ctx
     );
+    }
 
     env->ReleaseStringUTFChars(server, serverStr);
     env->ReleaseStringUTFChars(share, shareStr);
@@ -552,7 +561,84 @@ Java_com_example_snapharbor_jni_NativeBridge_nativeListFiles(
         jlong contextHandle,
         jstring path,
         jobject javaCallback
-
 ) {
+    auto* smb2 = reinterpret_cast<struct smb2_context*>(contextHandle);
+    if (smb2 == nullptr || path == nullptr || javaCallback == nullptr) {
+        return -1;
+    }
 
+    JavaVM* jvm = nullptr;
+    if (env->GetJavaVM(&jvm) != JNI_OK || jvm == nullptr) {
+        return -1;
+    }
+
+    jclass cls = env->GetObjectClass(javaCallback);
+    if (cls == nullptr) {
+        return -1;
+    }
+    jmethodID onListFilesResult = env->GetMethodID(
+            cls,
+            "onListFilesResult",
+            "(ZLjava/lang/String;[Lcom/example/snapharbor/network/smb/SmbFileInfo;)V"
+    );
+    env->DeleteLocalRef(cls);
+    if (onListFilesResult == nullptr) {
+        return -1;
+    }
+
+    const char* pathStr = env->GetStringUTFChars(path, nullptr);
+    if (pathStr == nullptr) {
+        return -1;
+    }
+
+    auto* ctx = new ListFilesCallbackContext();
+    ctx->jvm = jvm;
+    ctx->javaCallback = env->NewGlobalRef(javaCallback);
+    ctx->onListFilesResult = onListFilesResult;
+    ctx->parentPath = pathStr;
+
+    if (ctx->javaCallback == nullptr) {
+        env->ReleaseStringUTFChars(path, pathStr);
+        delete ctx;
+        return -1;
+    }
+
+    int rc;
+    {
+        std::lock_guard<std::mutex> lock(g_smb2Mutex);
+        rc = smb2_opendir_async(smb2, pathStr, list_files_callback, ctx);
+    }
+
+    env->ReleaseStringUTFChars(path, pathStr);
+
+    if (rc < 0) {
+        env->DeleteGlobalRef(ctx->javaCallback);
+        delete ctx;
+        return rc;
+    }
+
+    return 0;
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_example_snapharbor_jni_NativeBridge_nativeDestroyContext(
+        JNIEnv* env,
+        jobject /* this */,
+        jlong contextHandle
+) {
+    auto* smb2 = reinterpret_cast<struct smb2_context*>(contextHandle);
+
+    if (smb2 == nullptr) {
+        return;
+    }
+
+
+    std::lock_guard<std::mutex> loopLock(g_loopMutex);
+    if (g_loops.count(smb2)) {
+        return;
+    }
+
+    std::lock_guard<std::mutex> smbLock(g_smb2Mutex);
+    smb2_destroy_context(smb2);
 }
