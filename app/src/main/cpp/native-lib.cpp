@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <smb2/smb2.h>
 #include <smb2/libsmb2.h>
 #include <thread>
 #include <atomic>

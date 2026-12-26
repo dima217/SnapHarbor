@@ -59,6 +59,20 @@
             android:theme="@style/QueueWindowTheme"
             android:exported="false" />
 
+        <activity
+            android:name=".activities.DevicesListActivity"
+            android:resizeableActivity="true"
+            android:theme="@style/QueueWindowTheme"
+            android:exported="false" />
+
+        <activity
+            android:name=".activities.SmbAuthActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".activities.SmbFoldersActivity"
+            android:exported="false" />
+
         <service
             android:name=".services.ScreenshotService"
             android:exported="false"

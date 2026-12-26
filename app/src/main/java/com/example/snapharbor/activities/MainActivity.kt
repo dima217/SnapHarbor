@@ -201,6 +201,10 @@ class MainActivity : AppCompatActivity() {
                 openQueue()
             }
 
+            home.manageComputersButton.setOnClickListener {
+                openDevicesList()
+            }
+
             homeBinding = home
         }
 
@@ -214,6 +218,12 @@ class MainActivity : AppCompatActivity() {
     private fun openQueue() {
         startActivity(
             Intent(this, QueueActivity::class.java)
+        )
+    }
+
+    private fun openDevicesList() {
+        startActivity(
+            Intent(this, DevicesListActivity::class.java)
         )
     }
 
@@ -237,7 +247,7 @@ class MainActivity : AppCompatActivity() {
 
         if (home.root.parent == null) return
 
-        val server = ServerConfig.getServer(this)
+        val server = ServerConfig.getCurrentServer(this)
 
         if (server == null) {
             home.connectionLostCard.visibility = View.GONE
@@ -260,7 +270,7 @@ class MainActivity : AppCompatActivity() {
     private fun bindHome(runningOverride: Boolean? = null) {
         val home = homeBinding ?: return
 
-        val server = ServerConfig.getServer(this)
+        val server = ServerConfig.getCurrentServer(this)
         val running = runningOverride ?: ScreenshotService.isRunning
 
         with(home) {
@@ -414,7 +424,7 @@ class MainActivity : AppCompatActivity() {
 
         startService(intent)
 
-        ServerConfig.clearServer(this)
+        ServerConfig.clearCurrentServer(this)
 
         bindHome(runningOverride = false)
     }
@@ -424,7 +434,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------
 
     private fun startMonitoring() {
-        val server = ServerConfig.getServer(this)
+        val server = ServerConfig.getCurrentServer(this)
 
         if (server == null) {
             showComputers()

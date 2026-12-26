@@ -1,10 +1,10 @@
-
 package com.example.snapharbor.network.controllers
 
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.snapharbor.R
@@ -68,7 +68,7 @@ class ServerDiscoveryController(
             servers.size
         )
 
-        val selected = ServerConfig.getServer(activity)
+        val selected = ServerConfig.getCurrentServer(activity)
 
         servers.forEach { server ->
 
@@ -94,6 +94,14 @@ class ServerDiscoveryController(
                 R.id.serverBadge
             )
 
+            item.findViewById<TextView>(R.id.serverSmbAuth).apply {
+                visibility = View.GONE
+            }
+
+            item.findViewById<ImageButton>(R.id.serverRemoveButton).apply {
+                visibility = View.GONE
+            }
+
             if (isSelected) {
                 badge.visibility = View.VISIBLE
                 item.setBackgroundResource(
@@ -109,7 +117,8 @@ class ServerDiscoveryController(
             item.setOnClickListener {
                 if (isDestroyed) return@setOnClickListener
 
-                ServerConfig.saveServer(activity, server)
+                ServerConfig.saveToListServer(activity, server)
+                ServerConfig.setCurrentServer(activity, server)
 
                 onServerSelected(server)
             }

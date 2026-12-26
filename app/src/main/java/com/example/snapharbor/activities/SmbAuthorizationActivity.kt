@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
-import com.example.snapharbor.config.ServerConfig
 import com.example.snapharbor.databinding.ActivitySmbAuthBinding
 import com.example.snapharbor.network.smb.SmbConnectResult
 import com.example.snapharbor.network.smb.SmbConnectionConfig
@@ -20,16 +19,22 @@ import kotlinx.coroutines.withContext
 
 class SmbAuthActivity : AppCompatActivity() {
 
+    companion object {
+        const val DEVICE_HOST = "device_host"
+    }
+
     private lateinit var binding: ActivitySmbAuthBinding
 
     private lateinit var credentialsStorage: SmbCredentialsStorage
 
-    private val connectionInfo = ServerConfig.getServer(this)
+    private var host = ""
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        host = savedInstanceState?.getString("host") ?:
+            intent.getStringExtra(DEVICE_HOST) ?: ""
 
         binding = ActivitySmbAuthBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -44,13 +49,15 @@ class SmbAuthActivity : AppCompatActivity() {
         username: String,
         password: String
     ) : SmbConnectResult  {
-        val server = connectionInfo
-            ?: return SmbConnectResult(false, "Nothing to connect", -1)
+
+        if (host == "") {
+            return SmbConnectResult(false, "Nothing to connect", -1)
+        }
 
        return SmbSession.connect { manager ->
            manager.connectAsync(
                 SmbConnectionConfig(
-                    server = server.host,
+                    server = host,
                     share = share,
                     username = username,
                     password = password

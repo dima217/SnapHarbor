@@ -11,8 +11,10 @@ import android.net.NetworkCapabilities
 import androidx.annotation.RequiresExtension
 import androidx.core.content.ContextCompat
 import com.example.snapharbor.network.nsd.legacy.LegacyNsdResolver
+import kotlinx.serialization.Serializable
 import java.net.InetAddress
 
+@Serializable
 data class ServerInfo(
     val name: String,
     val host: String,

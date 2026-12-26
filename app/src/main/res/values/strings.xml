@@ -32,6 +32,9 @@
     <string name="queue_section">Очередь отправки</string>
     <string name="queue_open">Управление очередью</string>
     <string name="queue_title">Очередь скриншотов</string>
+    <string name="server_title">Список сопряженных устройств</string>
+    <string name="server_list_empty">Нет доступных компьютеров</string>
+    <string name="server_item_smb_auth">Войти в SMB</string>
     <string name="queue_empty">Очередь пуста</string>
     <string name="queue_count">В очереди: %1$d из %2$d</string>
     <string name="queue_limit_label">Лимит очереди</string>
@@ -53,6 +56,10 @@
     <string name="smb_share_hint">Share name</string>
     <string name="smb_save_credentials">Save credentials on this device</string>
     <string name="smb_connect">Connect</string>
+    <string name="smb_auth">Авторизоваться</string>
+    <string name="remove_server">Удалить сервер</string>
+    <string name="panel_home_actions">БЫСТРЫЕ ДЕЙСТВИЯ</string>
+    <string name="panel_home_pc_option">Компьютеры</string>
     <plurals name="smb_items_count">
         <item quantity="one">%d элемент</item>
         <item quantity="few">%d элемента</item>

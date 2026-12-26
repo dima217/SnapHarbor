@@ -13,7 +13,7 @@ class UploaderWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val server = ServerConfig.getServer(applicationContext)
+        val server = ServerConfig.getCurrentServer(applicationContext)
             ?: return Result.retry()
 
         val uploadManager = UploadManager.from(applicationContext, server)

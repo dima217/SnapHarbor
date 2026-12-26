@@ -84,7 +84,7 @@ class ScreenshotService : Service() {
 
             ACTION_DISCONNECT -> {
                 stopMonitoring()
-                ServerConfig.clearServer(this)
+                ServerConfig.clearCurrentServer(this)
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -127,7 +127,7 @@ class ScreenshotService : Service() {
         )
 
         if (detector == null) {
-            val server = ServerConfig.getServer(this)
+            val server = ServerConfig.getCurrentServer(this)
 
             if (server == null) {
                 Log.e("ScreenshotRelay", "Компьютер не выбран")
