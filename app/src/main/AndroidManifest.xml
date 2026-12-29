@@ -67,7 +67,9 @@
 
         <activity
             android:name=".activities.SmbAuthActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/Theme.SnapHarbor.Overlay"
+        />
 
         <activity
             android:name=".activities.SmbFoldersActivity"

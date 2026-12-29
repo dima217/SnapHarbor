@@ -74,6 +74,10 @@ class SmbConnectionManager(
             )
         }
 
+        if (state == SmbConnectionState.CONNECTED) {
+            return SmbConnectResult(success = true, code = 0)
+        }
+
         state = SmbConnectionState.CONNECTING
 
         return try {

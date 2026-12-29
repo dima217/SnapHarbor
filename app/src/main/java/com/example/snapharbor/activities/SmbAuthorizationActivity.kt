@@ -42,13 +42,28 @@ class SmbAuthActivity : AppCompatActivity() {
         credentialsStorage = SmbCredentialsStorage(this)
 
         setupListeners()
+        loadSavedCredentials()
+    }
+
+    private fun loadSavedCredentials() {
+        activityScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                credentialsStorage.load()
+            } ?: return@launch
+
+            withContext(Dispatchers.Main) {
+                binding.usernameInput.setText(saved.username)
+                binding.passwordInput.setText(saved.password)
+                binding.saveCredentialsCheckbox.isChecked = true
+            }
+        }
     }
 
     private suspend fun testConnection(
         share: String,
         username: String,
         password: String
-    ) : SmbConnectResult  {
+    ) : SmbConnectResult {
 
         if (host == "") {
             return SmbConnectResult(false, "Nothing to connect", -1)
@@ -69,7 +84,7 @@ class SmbAuthActivity : AppCompatActivity() {
     private fun openFolderManager(share: String) {
         startActivity(
             Intent(this, SmbFoldersActivity::class.java).apply {
-                putExtra(SmbFoldersActivity.EXTRA_INITIAL_PATH, "/")
+                putExtra(SmbFoldersActivity.EXTRA_INITIAL_PATH, "")
                 putExtra(SmbFoldersActivity.EXTRA_SHARE, share)
             }
         )

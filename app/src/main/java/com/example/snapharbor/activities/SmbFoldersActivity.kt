@@ -27,7 +27,7 @@ class SmbFoldersActivity : AppCompatActivity() {
         const val EXTRA_SHARE = "share"
     }
 
-    private var currentPath = "/"
+    private var currentPath = ""
     private var share = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,8 +133,10 @@ class SmbFoldersActivity : AppCompatActivity() {
                     manager.loadFiles(currentPath)
                 }
 
-                if (loadResult.files == null) {
-                    return@launch;
+                val files = loadResult.files
+                if (files == null) {
+                    showError(loadResult.errorMessage ?: "Не удалось загрузить содержимое папки")
+                    return@launch
                 }
 
                 showFiles(loadResult.files)

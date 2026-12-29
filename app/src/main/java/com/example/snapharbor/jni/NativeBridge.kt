@@ -2,7 +2,6 @@ package com.example.snapharbor.jni
 
 import com.example.snapharbor.jni.callbacks.SmbConnectCallback
 import com.example.snapharbor.jni.callbacks.SmbListFilesCallback
-import com.example.snapharbor.network.smb.SmbFileInfo
 
 class NativeBridge {
 
@@ -46,7 +45,7 @@ class NativeBridge {
         callback: SmbListFilesCallback
     ): Int
 
-    external fun nativeCreateDirectory(
+    /* external fun nativeCreateDirectory(
         contextHandle: Long,
         path: String
     ): Int
@@ -59,5 +58,5 @@ class NativeBridge {
     external fun nativeDeleteDirectory(
         contextHandle: Long,
         path: String
-    ): Int
+    ): Int */
 }

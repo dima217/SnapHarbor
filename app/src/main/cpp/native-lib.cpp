@@ -108,27 +108,40 @@ struct ListFilesCallbackContext {
     std::string parentPath;
 };
 
+static jclass g_SmbFileInfoCls = nullptr;
+
+static void cacheSmbFileInfoClass(JNIEnv* env) {
+    if (g_SmbFileInfoCls != nullptr) return;
+
+    jclass local = env->FindClass("com/example/snapharbor/network/smb/SmbFileInfo");
+    if (!local) {
+        env->ExceptionClear();
+        return;
+    }
+    g_SmbFileInfoCls = static_cast<jclass>(env->NewGlobalRef(local));
+    env->DeleteLocalRef(local);
+}
+
 static jobjectArray buildSmbFileInfoArray(
         JNIEnv* env,
         const std::vector<SmbFileEntry>& entries
 ) {
     if (!env) return nullptr;
 
-    jclass cls = env->FindClass("com/example/snapharbor/network/smb/SmbFileInfo");
+
+    jclass cls = g_SmbFileInfoCls;
     if (!cls) return nullptr;
 
     jmethodID ctor = env->GetMethodID(
             cls, "<init>",
             "(Ljava/lang/String;Ljava/lang/String;ZJ)V");
     if (!ctor) {
-        env->DeleteLocalRef(cls);
         return nullptr;
     }
 
     const auto n = static_cast<jsize>(entries.size());
     jobjectArray arr = env->NewObjectArray(n, cls, nullptr);
     if (!arr) {
-        env->DeleteLocalRef(cls);
         return nullptr;
     }
 
@@ -164,8 +177,6 @@ static jobjectArray buildSmbFileInfoArray(
             env->ExceptionClear();
         }
     }
-
-    env->DeleteLocalRef(cls);
 
     return arr;
 }
@@ -570,6 +581,11 @@ Java_com_example_snapharbor_jni_NativeBridge_nativeListFiles(
 
     JavaVM* jvm = nullptr;
     if (env->GetJavaVM(&jvm) != JNI_OK || jvm == nullptr) {
+        return -1;
+    }
+
+    cacheSmbFileInfoClass(env);
+    if (g_SmbFileInfoCls == nullptr) {
         return -1;
     }
 
