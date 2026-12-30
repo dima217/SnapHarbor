@@ -222,6 +222,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openDevicesList() {
+
+        serverDiscoveryController?.discoverAndUpdateExistServers();
+
         startActivity(
             Intent(this, DevicesListActivity::class.java)
         )

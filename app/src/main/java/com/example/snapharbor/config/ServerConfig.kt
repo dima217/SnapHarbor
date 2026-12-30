@@ -153,4 +153,12 @@ object ServerConfig {
             .remove(KEY_PORT)
             .apply()
     }
+
+    fun writeList(context: Context, list: List<ServerInfo>) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_SERVERS_LIST, json.encodeToString(list))
+            .apply()
+        _servers.value = list
+    }
 }

@@ -20,6 +20,7 @@ class ServerDiscoveryController(
     refreshButton: MaterialButton,
     private val onServerSelected: (ServerInfo) -> Unit = {}
 ) {
+    private val appContext = activity.applicationContext
 
     private val discovery = ServerDiscovery(activity)
 
@@ -47,6 +48,51 @@ class ServerDiscoveryController(
             activity.runOnUiThread {
                 if (!isDestroyed) {
                     displayServers(servers)
+                }
+            }
+        }
+    }
+
+    fun discoverAndUpdateExistServers() {
+        // TODO: List of listeners preferred
+        discovery.stopDiscovery()
+
+        discovery.startDiscovery { servers ->
+            updateServersData(servers)
+        }
+    }
+
+    private fun updateServersData(servers: List<ServerInfo>) {
+        if (servers.isEmpty()) return
+
+        val discoveredByName = servers.associateBy { it.name }
+
+        val stored = ServerConfig.getServersList(activity)
+        if (stored.isEmpty()) {
+            return
+        }
+
+        var changed = false
+        val updated = stored.map { saved ->
+            val fresh = discoveredByName[saved.name]
+            if (fresh != null && (fresh.host != saved.host || fresh.port != saved.port)) {
+                changed = true
+                saved.copy(host = fresh.host, port = fresh.port)
+            } else {
+                saved
+            }
+        }
+
+        if (changed) {
+            ServerConfig.writeList(appContext, updated)
+
+            val current = ServerConfig.getCurrentServer(activity)
+            if (current != null) {
+                val freshCurrent = updated.firstOrNull {
+                    it.name == current.name && it.port == current.port
+                }
+                if (freshCurrent != null && freshCurrent.host != current.host) {
+                    ServerConfig.setCurrentServer(activity, freshCurrent)
                 }
             }
         }

@@ -56,11 +56,7 @@ class DevicesListActivity : Activity() {
         context = applicationContext
 
         uiScope.launch {
-            val servers = withContext(Dispatchers.IO) {
-                ServerConfig.getServersList(applicationContext)
-            }
-
-            renderList(servers)
+            ServerConfig.refreshServers(context)
         }
 
         uiScope.launch {
