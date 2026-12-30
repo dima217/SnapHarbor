@@ -183,13 +183,19 @@ static jobjectArray buildSmbFileInfoArray(
 
 static std::string joinSmbPath(const std::string& parent, const char* name) {
     if (!name || name[0] == '\0') return parent;
-    if (parent.empty() || parent == "/") {
-        return std::string("/") + name;
+
+    std::string p = parent;
+    while (!p.empty() && (p.front() == '/' || p.front() == '\\')) {
+        p.erase(p.begin());
     }
-    if (parent.back() == '/') {
-        return parent + name;
+
+    if (p.empty()) {
+        return {name};
     }
-    return parent + "/" + name;
+    if (p.back() == '/' || p.back() == '\\') {
+        return p + name;
+    }
+    return p + "/" + name;
 }
 
 static bool isDotEntry(const char* name) {

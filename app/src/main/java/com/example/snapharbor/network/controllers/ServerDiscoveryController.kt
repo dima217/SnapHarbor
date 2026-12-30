@@ -86,13 +86,13 @@ class ServerDiscoveryController(
         if (changed) {
             ServerConfig.writeList(appContext, updated)
 
-            val current = ServerConfig.getCurrentServer(activity)
+            val current = ServerConfig.getCurrentServer(appContext)
             if (current != null) {
                 val freshCurrent = updated.firstOrNull {
                     it.name == current.name && it.port == current.port
                 }
                 if (freshCurrent != null && freshCurrent.host != current.host) {
-                    ServerConfig.setCurrentServer(activity, freshCurrent)
+                    ServerConfig.setCurrentServer(appContext, freshCurrent)
                 }
             }
         }

@@ -1,6 +1,7 @@
 package com.example.snapharbor.activities
 
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -38,7 +39,7 @@ class SmbFoldersActivity : AppCompatActivity() {
 
         currentPath = savedInstanceState?.getString("current_path")
             ?: intent.getStringExtra(EXTRA_INITIAL_PATH)
-                    ?: "/"
+                    ?: ""
 
         share = intent.getStringExtra(EXTRA_SHARE).orEmpty()
 
@@ -90,6 +91,10 @@ class SmbFoldersActivity : AppCompatActivity() {
         )
     }
 
+    private fun isRootPath(path: String): Boolean {
+        return path.trim('/', '\\').isEmpty()
+    }
+
     private fun onFileSelected(file: SmbFileInfo) {
         if (file.isDirectory) {
             currentPath = file.path
@@ -109,19 +114,11 @@ class SmbFoldersActivity : AppCompatActivity() {
         loadFolder()
     }
 
-    private fun isRootPath(path: String): Boolean {
-        return path.trimEnd('/').isEmpty()
-    }
-
     private fun getParentPath(path: String): String {
-        val normalized = path.trimEnd('/')
-        val lastSlash = normalized.lastIndexOf('/')
+        val normalized = path.trimEnd('/', '\\')
+        val lastSlash = maxOf(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
 
-        return if (lastSlash <= 0) {
-            "/"
-        } else {
-            normalized.substring(0, lastSlash)
-        }
+        return if (lastSlash <= 0) "" else normalized.substring(0, lastSlash)
     }
 
     private fun loadFolder() {
